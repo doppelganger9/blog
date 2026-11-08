@@ -25,7 +25,7 @@ The hard part was finding how to import an ES Module built by StencilJS and publ
 
 [This Stackoverflow post](https://stackoverflow.com/a/73035753) showed me how to use async imports to load an [ES Module](https://hacks.mozilla.org/2018/03/es-modules-a-cartoon-deep-dive/).
 
-You can find the page on the github repository, try it in the [playground web-component page](/playground/web-components); I also combined Markdown parsing + Svelte to integrate it in this post below.
+You can find the page on the github repository, try it in the [playground web-component page](/playground/qr-code); I also combined Markdown parsing + Svelte to integrate it in this post below.
 
 ## Custom Elements or Web Components?
 
