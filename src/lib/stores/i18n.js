@@ -111,7 +111,6 @@ export function switchLang(newLang) {
     return;
   }
   lang.set(newLang);
-  console.log(`i18n switching to "${newLang}"`);
   i18n.set(i18nTemplateLiteralCurried(newLang));
 }
 

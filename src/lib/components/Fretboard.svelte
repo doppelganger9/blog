@@ -41,10 +41,8 @@
     if (notesToHighlight.length === 0) return false;
     if (!noteName) return false;
     const normalizedNoteName = normalize(Note.get(noteName).pc);
-    console.log(`note name: ${noteName} - ${Note.get(noteName).pc} - Normalized : ${normalizedNoteName}`);
     const pc = Note.get(normalizedNoteName).pc;
     const shouldHighlight = notesToHighlight.some(n => Note.get(normalize(n)).pc === pc);
-    console.log(`Checking if ${noteName}(${normalizedNoteName}) should be highlighted, pitch class: ${pc}, shouldHighlight: ${shouldHighlight}`);
     return shouldHighlight;
   };
 

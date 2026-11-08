@@ -46,7 +46,6 @@ export function setParticipants(roomState: RoomState, participants: Participant[
 }
 
 export function addParticipant(roomState: RoomState, member: PusherMember) {
-  console.log("addParticipant", member);
   roomState.participants.push({
     id: member.id,
     name: member.info?.name || `User-${member.id.substring(0, 4)}`,
@@ -57,7 +56,6 @@ export function addParticipant(roomState: RoomState, member: PusherMember) {
 
 /** met à jour l'état RoomState pour cet utilisateur */
 export function resetMyVote(roomState: RoomState, meId: string) {
-  console.log("resetMyVote");
   for (const p of roomState.participants) {
     if (p.id === meId) {
       p.vote = null;
@@ -69,7 +67,6 @@ export function resetMyVote(roomState: RoomState, meId: string) {
 
 /** met à jour l'état RoomState pour cet utilisateur */
 export function setMyVote(roomState:RoomState, meId: string, vote: string) {
-  console.log("setMyVote", vote);
   for (const p of roomState.participants) {
     if (p.id === meId) {
       p.vote = vote;
@@ -80,7 +77,6 @@ export function setMyVote(roomState:RoomState, meId: string, vote: string) {
 }
 
 export function resetAllVotes(roomState: RoomState) {
-  console.log("resetAllVotes");
   for (const p of roomState.participants) {
     p.vote = null;
     p.hasVoted = false;
