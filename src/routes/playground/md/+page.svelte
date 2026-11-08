@@ -1,26 +1,11 @@
 <script lang="ts">
-  // pour transformer du text en HTML via la syntaxe markdown
-	import { marked } from 'marked';
-  // pour transformer les blocs Markdown code plantuml en diagramme:
-  import { encode } from 'plantuml-encoder';
+  // Markdown -> HTML (ancres des titres, diagrammes PlantUML, liens) : src/lib/markdown.ts, testé à part
+  import { createMarkdownRenderer } from '#lib/markdown.ts';
   // pour rendre les emojis accessibles et cross-platform via Twemojis:
   import twemoji from 'twemoji';
   // Import des Custom Elements :
   import TabCounter from '../tab-counter/+page.svelte';
-  import SampleCustomElement from '/src/lib/components/SampleCustomElement.svelte';
-
-  // Fonction utilitaire pour "slugifier" une chaîne de caractères
-  function slugify(text: string) {
-    return text
-      .toString()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, '-')
-      .replace(/[^\w-]+/g, '')
-      .replace(/--+/g, '-');
-  }
+  import SampleCustomElement from '#lib/components/SampleCustomElement.svelte';
 
 	// Clé pour le localStorage
 	const CONTENT_STORAGE_KEY = 'svelte-markdown-editor-content';
@@ -48,7 +33,7 @@ J'ai adapté ce que j'ai mis en place sur le blog pour qu'on retrouve ici sur \`
 
 - Les Emojis présent un peu partout sont transformés pour être plus accessibles et cross-platform en utilisant Twemojis (j'en parlais [dans un ancien article](/2019/03/14) sur une technique similaire pour les articles du blog, ici c'est adapté pour \`marked.js\`).
 - des ancres et liens sont générés pour les titres (on voit un 📎 à gauche)
-- les blocs de code avec lang=plantuml sont transformés en diagrammes, similaire à ce que j'expliquais dans [cet ancien article](/2021/11/13).
+- les blocs de code avec lang=plantuml sont transformés en diagrammes, similaire à ce que j'expliquais dans [cet ancien article](/2021/11/13). Attention : le texte de ces diagrammes est envoyé à plantuml.com, qui les dessine.
 
 Ci-dessous des exemples de Markdown pour en apprécier le rendu.
 
@@ -135,7 +120,7 @@ rectangle "Gestion Commande" {
 cl --> uc1
 cl --> uc2
 cl --> uc3
-@endumll
+@enduml
 \`\`\`
 
 J'espère que c'est clair ! 👍
@@ -163,7 +148,7 @@ Person <|-- Professor
 @enduml
 \`\`\`
 
-Voici un [lien interne](/about) et un [lien externe vers Google](https://www.google.com).
+Voici un [lien interne](/privacy-policy) et un [lien externe vers Google](https://www.google.com).
 Un [lien vers Diagramme de Classe](#diagramme-de-classe)
 
 ## Custom Web Element:
@@ -198,8 +183,6 @@ C'est tout, et c'est déjà pas mal, non ?
 
 `;
 
-  const generatedIds = $state(new Map<string, number>());
-
   const tranformEmojis = (text) => twemoji.parse(text, {
     folder: 'svg',
     ext: '.svg',
@@ -214,62 +197,8 @@ C'est tout, et c'est déjà pas mal, non ?
     }
   });
 
-  function setupMarked(generatedIds: Map<string, number>): void {
-    marked.use({
-      renderer: {
-        code({ text, lang }) {
-          if (lang === 'plantuml') {
-            try {
-              const encodedPlantUML = encode(text);
-              const plantUmlServerUrl = 'https://www.plantuml.com/plantuml/svg/';
-              const svgUrl = `${plantUmlServerUrl}${encodedPlantUML}`;
-              return `<img src="${svgUrl}" alt="PlantUML Diagram" style="max-width:100%; display: block; margin: 0 auto;">`;
-            } catch (error: any) {
-              console.error('Erreur lors de l\'encodage PlantUML:', error);
-              return `<pre style="color: red;">Erreur de génération du diagramme PlantUML: ${error.message}</pre>`;
-            }
-          }
-          return `<pre><code class="language-${lang || ''}">${text}</code></pre>`;
-        },
-        link({ href, title, text, tokens }) {
-          let attributes = `class="text-link"`;
+  const renderMarkdown = createMarkdownRenderer();
 
-          if (!href.startsWith('/') && !href.startsWith('#')) {
-            attributes += ` target="_blank"`;
-            attributes += ` rel="noopener"`;
-          }
-
-          if (title) {
-            attributes += ` title="${title}"`;
-          }
-
-          return `<a href="${href}" ${attributes}>${tokens[0].raw}</a>`;
-        },
-        heading({text, depth, raw}) {
-          let id = slugify(raw);
-
-          if (generatedIds.has(id)) {
-            const count = generatedIds.get(id)! + 1;
-            generatedIds.set(id, count);
-            id = `${id}-${count}`;
-          } else {
-            generatedIds.set(id, 1);
-          }
-
-          return `
-            <h${depth} id="${id}">
-              <a aria-hidden="true" tabindex="-1" href="#${id}" class="heading-anchor">
-                <span class="icon icon-link"></span>
-              </a>
-              ${text}
-            </h${depth}>
-          `;
-        }
-      }
-    });
-  }
-
-  setupMarked(generatedIds);
 
 	// Fonction pour charger le contenu initial depuis le localStorage ou utiliser le défaut
 	function getInitialContent(): string {
@@ -288,7 +217,7 @@ C'est tout, et c'est déjà pas mal, non ?
 
 	// 2. État dérivé pour le contenu HTML transformé par marked
 	// Se met à jour automatiquement quand rawContent change
-	let renderedHtml = $derived(tranformEmojis(marked(rawContent)));
+	let renderedHtml = $derived(tranformEmojis(renderMarkdown(rawContent)));
 
   // Pour gérer l'affichage/masquage de l'editeur Markdown.
   let showPanel = $state(true);
@@ -367,13 +296,6 @@ C'est tout, et c'est déjà pas mal, non ?
 		padding: 15px;
 		background-color: #f9f9f9;
 	}
-  h1 {
-    margin: 0 0 2rem 0;
-  }
-	h3 {
-		margin-top: 0;
-		color: #333;
-	}
 	textarea {
 		width: 100%;
 		min-height: 200px; /* Hauteur minimale */
@@ -422,9 +344,6 @@ C'est tout, et c'est déjà pas mal, non ?
   }
 
 
-  .preview-content h1 {
-    padding: 4rem 0 2rem 0;
-  }
   .preview-content :global(ul) {
     list-style-type: disc;
   }
@@ -474,19 +393,19 @@ C'est tout, et c'est déjà pas mal, non ?
 		background-color: #0056b3;
 	}
 
-  .emoji {
+  .preview-content :global(.emoji) {
     height: 1em;
     width: 1em;
     margin: 0 .05em 0 .1em;
     vertical-align: -0.1em;
   }
 
-  .text-link {
+  .preview-content :global(.text-link) {
     color: #007bff;
     text-decoration: underline;
   }
 
-  .heading-anchor {
+  .preview-content :global(.heading-anchor) {
     text-decoration: none;
     color: #888;
     position: absolute;
@@ -501,47 +420,14 @@ C'est tout, et c'est déjà pas mal, non ?
     padding: 0 0.5em;
   }
 
-  h1:hover .heading-anchor,
-  h2:hover .heading-anchor,
-  h3:hover .heading-anchor,
-  h4:hover .heading-anchor,
-  h5:hover .heading-anchor,
-  h6:hover .heading-anchor {
+  .preview-content :global(:is(h1, h2, h3, h4, h5, h6):hover .heading-anchor) {
     opacity: 1;
   }
 
-  .heading-anchor span.icon-link::before {
+  .preview-content :global(.heading-anchor span.icon-link::before) {
     content: "📎";
     font-size: 1em;
     line-height: 1;
   }
 
-  .oembed-placeholder {
-    min-height: 50px;
-    background-color: #f0f0f0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-style: italic;
-    color: #666;
-    margin-bottom: 1em;
-    /* Optionnel: pour afficher un petit message pendant le chargement */
-    &::before {
-      content: "Chargement de l'OEmbed...";
-    }
-  }
-
-  .oembed-content {
-    max-width: 100%;
-    overflow: hidden;
-    margin-bottom: 1em;
-  }
-
-  .oembed-content iframe {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    display: block;
-    border: none;
-  }
 </style>
