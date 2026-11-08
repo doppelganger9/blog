@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HUB_LANG, PLAYGROUND_TOOLS, findTool, hubSections, playgroundLang, toolForPath, toolTitle } from './playground.ts';
+import { HUB_LANG, PLAYGROUND_TOOLS, crawlerRules, findTool, hubSections, playgroundLang, toolForPath, toolTitle } from './playground.ts';
 
 const ROUTES = 'src/routes/playground';
 const routeSlugs = readdirSync(ROUTES).filter((entry) => statSync(`${ROUTES}/${entry}`).isDirectory());
@@ -82,10 +82,27 @@ describe('hubSections', () => {
     expect(lab).toEqual([...lab].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
     expect(hubSections('fr')[1].tools.map((t) => t.name.fr)).not.toEqual(hubSections('en')[1].tools.map((t) => t.name.fr));
   });
-  it('explains the puns of the names', () => {
+  it('plays with the puns of the names, and explains them', () => {
     for (const slug of ['time-boxing', 'poupoulse', 'tabasse', 'typing-train']) {
-      expect(findTool(slug)?.pun?.fr, slug).toMatch(/\S/);
-      expect(findTool(slug)?.pun?.en, slug).toMatch(/\S/);
+      for (const lang of ['en', 'fr'] as const) {
+        expect(findTool(slug)?.tagline?.[lang], `${slug} tagline.${lang}`).toMatch(/\S/);
+        expect(findTool(slug)?.why?.[lang], `${slug} why.${lang}`).toMatch(/\S/);
+      }
     }
+  });
+});
+
+describe('crawlerRules', () => {
+  const rules = crawlerRules();
+  it('lets crawlers in the hub and the polished tools only', () => {
+    expect(rules.sitemap).toEqual(['playground/', ...hubSections()[0].tools.map((t) => `playground/${t.slug}`)]);
+    expect(rules.sitemap).toContain('playground/jwt');
+    expect(rules.sitemap).not.toContain('playground/accords');
+  });
+  it('keeps them out of the lab experiments and the hidden pages', () => {
+    expect(rules.disallow).toContain('/playground/accords');
+    expect(rules.disallow).toContain('/playground/simple-module-example');
+    expect(rules.disallow).not.toContain('/playground/jwt');
+    expect(rules.disallow).toHaveLength(PLAYGROUND_TOOLS.filter((t) => t.section === 'lab').length);
   });
 });

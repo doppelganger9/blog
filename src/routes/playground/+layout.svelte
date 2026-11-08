@@ -28,3 +28,16 @@
 </svelte:head>
 
 {@render children()}
+
+{#if tool?.why}
+  <!-- TR-14: the pun of the name, for those who want it spelled out -->
+  <details class="why" lang={tool.lang}>
+    <summary>{tool.lang === 'fr' ? 'Pourquoi ce nom ?' : 'Why this name?'}</summary>
+    <p>{tool.why[tool.lang]}</p>
+  </details>
+{/if}
+
+<style>
+  .why { margin: 2rem auto 0; max-width: 42em; font-size: 0.9rem; color: #555; }
+  .why summary { cursor: pointer; }
+</style>
