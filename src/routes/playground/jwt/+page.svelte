@@ -98,11 +98,6 @@
   }
 </style>
 
-<svelte:head>
-  <title>JSON Web Token tool</title>
-  <meta name="description" content="JWT tool" />
-</svelte:head>
-
 <TitleBar level='h3' />
 
 <h1 data-cy='blog-post-heading'>JWT Tool 🛠</h1>
