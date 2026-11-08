@@ -30,7 +30,7 @@
               {#if tool.lang !== lang}<span class="lang" title="interface en anglais">{tool.lang}</span>{/if}
             </a>
             <p class="description">{tool.description[lang]}</p>
-            {#if tool.pun}<p class="pun">{tool.pun[lang]}</p>{/if}
+            {#if tool.tagline}<p class="tagline">{tool.tagline[lang]}</p>{/if}
           </li>
         {/each}
       </ul>
@@ -47,5 +47,5 @@
   .tools a:hover .name { text-decoration: underline; }
   .lang { font-size: 0.7rem; font-weight: normal; text-transform: uppercase; border: 1px solid currentColor; border-radius: 3px; padding: 0 0.25rem; margin-left: 0.4rem; vertical-align: middle; }
   .description { margin: 0.3rem 0 0; font-size: 0.95rem; }
-  .pun { margin: 0.3rem 0 0; font-size: 0.85rem; font-style: italic; color: #666; }
+  .tagline { margin: 0.3rem 0 0; font-size: 0.85rem; font-style: italic; color: #666; }
 </style>
