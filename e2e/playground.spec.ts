@@ -7,13 +7,20 @@ test.describe('playground pages', () => {
   for (const tool of PLAYGROUND_TOOLS) {
     test(`${tool.slug} loads with its title and language`, async ({ page }) => {
       const errors: string[] = [];
+      const logs: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
+      // TR-5: no debug logging left in the tools (accords printed 375 lines on load)
+      // (except Tone.js' banner and simple-module-example, whose purpose is to log its lifecycle)
+      page.on('console', (message) => {
+        if (message.type() === 'log' && !message.text().includes('Tone.js')) logs.push(message.text());
+      });
       await mockNetwork(page);
       await visit(page, `/playground/${tool.slug}`);
       await expect(page.locator('html')).toHaveAttribute('lang', tool.lang);
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', tool.description[tool.lang]);
       if (!tool.dynamicTitle) await expect(page).toHaveTitle(toolTitle(tool));
       expect(errors).toEqual([]);
+      if (tool.slug !== 'simple-module-example') expect(logs).toEqual([]);
     });
   }
 });

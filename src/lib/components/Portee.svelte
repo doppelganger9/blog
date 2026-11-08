@@ -67,7 +67,6 @@
 
   $effect(() => {
     if (notes.length) {
-      console.log(`Drawing notes on staff: ${notes.join(', ')} with clef: ${clef}`);
       drawNotes(notes, clef);
     }
   });

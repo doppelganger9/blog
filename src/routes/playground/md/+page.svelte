@@ -300,7 +300,6 @@ C'est tout, et c'est déjà pas mal, non ?
 	$effect(() => {
 		if (typeof window !== 'undefined' && window.localStorage) {
       if (alreadyRanThis === false) {
-        console.log('on reinit le contenu');
         // si on est dans un contexte d'éxécution de la page = navigateur (pas SSR donc serveur), on reinitialise le contenu.
         rawContent = getInitialContent();
         alreadyRanThis = true;

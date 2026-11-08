@@ -53,7 +53,6 @@
 
 	function connectToPusher(user: { name: string, hasJoined: boolean }, roomId: string) {
     // TODO mieux gérer les erreurs de connexion !!
-    console.log("connectToPusher");
 		const pusher = new Pusher(import.meta.env.VITE_PUSHER_PUBLIC_KEY, {
 			cluster: import.meta.env.VITE_PUSHER_CLUSTER,
 			authEndpoint: import.meta.env.VITE_PUSHER_AUTH_ENDPOINT || '/.netlify/functions/pusher-auth',
@@ -108,17 +107,14 @@
       if (!data.targetUserId || data.targetUserId === myId) {
         // if (data.userId === myId) {
         //   // NOTE: on ne passe jamais là...
-        //   console.log("je reçois aussi mon vote");
         // }
         const participant = roomState.participants.find(p => p.id === data.userId);
         if (participant) {
-          console.log("updating participant vote in roomState", data.vote);
           participant.vote = data.vote;
           participant.hasVoted = true;
         }
       } else {
         // ignorer
-        console.log("ignored", data.targetUserId, myId);
       }
 		});
 

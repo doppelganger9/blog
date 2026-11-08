@@ -45,7 +45,6 @@
     error = undefined;
     try {
       decodeUsesBase64URLFormat = detectBase64URLFormat(decode)
-      console.log(decodeUsesBase64URLFormat)
       encode = atob(formatBase64URLToBase64(decode))
     } catch (e) {
       error = e
@@ -61,7 +60,6 @@
     }
   }
   const handleClickCheckboxEncodeUsesB64URL = () => {
-    console.log(encodeUsesBase64URLFormat)
     encodeUsesBase64URLFormat = !encodeUsesBase64URLFormat
     onInputEncodeB64();
   }

@@ -262,7 +262,6 @@
   }
 
   function triggerPhaseEvent(timer: Timer, phaseEvent : PlannedPhaseEvent) {
-      //console.log('at ' + timer.elapsed + ' play sound for ' + phaseEvent.phase + "-" + phaseEvent.event);
       let sound2play;
       switch(phaseEvent.phase + '-' + phaseEvent.event) {
         case 'workout-start':

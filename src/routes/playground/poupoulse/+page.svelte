@@ -24,7 +24,6 @@
     const beat = currentBeat;
 
     if (beat === 2) {
-      console.log('Accent beat');
       playSound('/tap.mp3');
     } else {
       playSound('/metronome.mp3');
