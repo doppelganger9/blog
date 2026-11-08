@@ -5,4 +5,5 @@
 
 # Le générateur de QR code a changé de nom (QR-1).
 /playground/web-components  /playground/qr-code  301
+# La pluie d'emojis a changé de nom (DEMO-26).
 /playground/falling-money  /playground/falling-emojis  301
