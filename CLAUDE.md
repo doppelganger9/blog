@@ -16,11 +16,13 @@ npm run check        # svelte-check type checking
 npm test             # Playwright e2e tests against build/ (served on :8080 by the webServer of playwright.config.ts) — run `npm run build` first
 npm run test:coverage # same, with V8 code coverage mapped to src/ via the sourcemaps: coverage/lcov.info + coverage/index.html
 npm run test:ui      # Playwright UI mode
+npm run test:unit    # Vitest unit tests of the pure logic in src/lib (*.test.js/ts), fast, no build needed
+npm run test:mutation # Stryker mutation testing of those unit tests (report in reports/mutation/)
 npx playwright test e2e/home.spec.ts   # single spec
 npm run start:lambda # serve Netlify functions locally (netlify-cli, port 9999)
 ```
 
-CI (`.github/workflows/nodejs.yml`, Node 24) runs `npm ci`, installs Playwright's Chromium, `npm run build` and `npm run test:coverage` on every push (and, in a parallel `visual` job, the visual regression tests), uploads `coverage/lcov.info` to Coveralls and the Playwright report as an artifact on failure. There are no unit tests or linter; Playwright e2e against the built site is the test suite. Coverage is Chromium's V8 coverage of the production build (no instrumentation), collected per test by the auto fixture in `e2e/fixtures.ts` and merged by monocart-coverage-reports (`e2e/coverage-*.ts`).
+CI (`.github/workflows/nodejs.yml`, Node 24) runs `npm ci`, the unit tests, installs Playwright's Chromium, `npm run build` and `npm run test:coverage` on every push (and, in a parallel `visual` job, the visual regression tests), uploads `coverage/lcov.info` to Coveralls and the Playwright report as an artifact on failure. There is no linter. Logic is extracted from the components into plain modules of `src/lib` with a `*.test.js/ts` file next to them, run by Vitest in Node (`vitest.config.ts`, no SvelteKit plugin) and checked by Stryker; Playwright e2e against the built site covers the rendering and the user journeys. Keep the pyramid that way: a rule goes in a unit test, a page in an e2e test. Coverage is Chromium's V8 coverage of the production build (no instrumentation), collected per test by the auto fixture in `e2e/fixtures.ts` and merged by monocart-coverage-reports (`e2e/coverage-*.ts`).
 
 A weekly workflow (`.github/workflows/links.yml`, config in `lychee.toml`) checks the links of `src/posts/*.md` with lychee (root-relative ones against the live site) and keeps a single issue labelled `broken-links` up to date (opened or updated when links break, closed when they all work again); it also runs, without touching issues, on pushes that change the workflow or its config. Add an `exclude` there for sites that block bots.
 
