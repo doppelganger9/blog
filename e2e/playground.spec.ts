@@ -28,7 +28,7 @@ test.describe('playground pages', () => {
 // TR-2: a playground page must not leave its styles on the rest of the site after a
 // client-side navigation (Svelte keeps the CSS of the pages already visited).
 test.describe('playground styles stay on their page', () => {
-  for (const slug of ['box-timer', 'falling-money', 'md']) {
+  for (const slug of ['box-timer', 'falling-emojis', 'md']) {
     test(`leaving ${slug} restores the site's layout`, async ({ page }) => {
       await mockNetwork(page);
       await visit(page, `/playground/${slug}`);
