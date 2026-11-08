@@ -31,7 +31,7 @@ I plan to mix them all to do something really fun.
 - [Text to speech](/playground/blabla)
 - [ELIZA](/playground/eliza)
 - [Big Editable Text](/playground/bigeditabletext)
-- [falling money](/playground/falling-money)
+- [falling money](/playground/falling-emojis)
 
 They are Vanilla Svelte and I had to handle the `window` global object with `onMount`.
 
