@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PLAYGROUND_TOOLS, findTool, toolForPath, toolTitle } from './playground.ts';
+import { HUB_LANG, PLAYGROUND_TOOLS, findTool, hubSections, playgroundLang, toolForPath, toolTitle } from './playground.ts';
 
 const ROUTES = 'src/routes/playground';
 const routeSlugs = readdirSync(ROUTES).filter((entry) => statSync(`${ROUTES}/${entry}`).isDirectory());
@@ -37,5 +37,49 @@ describe('toolTitle', () => {
   it('names the tool in its own language, then the site', () => {
     expect(toolTitle(findTool('au-hasard')!)).toBe('Tirage au sort · Playground · lacourt.dev');
     expect(toolTitle(findTool('jwt')!)).toBe('JWT decoder · Playground · lacourt.dev');
+  });
+});
+
+describe('playgroundLang', () => {
+  it('is the language of the hub on /playground, the tool’s on a tool page', () => {
+    expect(playgroundLang('/playground')).toBe(HUB_LANG);
+    expect(playgroundLang('/playground/')).toBe(HUB_LANG);
+    expect(playgroundLang('/playground/jwt')).toBe('en');
+    expect(playgroundLang('/playground/au-hasard')).toBe('fr');
+  });
+  it('is undefined elsewhere', () => {
+    expect(playgroundLang('/')).toBeUndefined();
+    expect(playgroundLang('/playgrounds')).toBeUndefined();
+    expect(playgroundLang('/x/playground')).toBeUndefined();
+  });
+});
+
+describe('hubSections', () => {
+  const sections = hubSections();
+  it('lists the tools, then the lab', () => {
+    expect(sections.map((s) => s.id)).toEqual(['tools', 'lab']);
+    expect(sections[0].tools.map((t) => t.slug)).toContain('jwt');
+    for (const section of sections) expect(section.tools.every((t) => t.section === section.id)).toBe(true);
+  });
+  it('lists every tool once, except the hidden ones', () => {
+    const listed = sections.flatMap((s) => s.tools.map((t) => t.slug));
+    expect(listed).not.toContain('simple-module-example');
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed.length).toBe(PLAYGROUND_TOOLS.filter((t) => !t.hidden).length);
+  });
+  it('sorts each section by name, ignoring case and accents', () => {
+    for (const section of hubSections('fr')) {
+      const names = section.tools.map((t) => t.name.fr);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' })));
+    }
+    const lab = hubSections('en')[1].tools.map((t) => t.name.en);
+    expect(lab).toEqual([...lab].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
+    expect(hubSections('fr')[1].tools.map((t) => t.name.fr)).not.toEqual(hubSections('en')[1].tools.map((t) => t.name.fr));
+  });
+  it('explains the puns of the names', () => {
+    for (const slug of ['time-boxing', 'poupoulse', 'tabasse', 'typing-train']) {
+      expect(findTool(slug)?.pun?.fr, slug).toMatch(/\S/);
+      expect(findTool(slug)?.pun?.en, slug).toMatch(/\S/);
+    }
   });
 });

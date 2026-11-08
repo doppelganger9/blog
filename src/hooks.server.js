@@ -1,5 +1,5 @@
 import { getPostForSlug } from '#lib/posts.js';
-import { toolForPath } from '#lib/playground.ts';
+import { playgroundLang } from '#lib/playground.ts';
 
 /**
  * `<html lang>` in src/app.html is `%lang%`: the language of the post for a post page
@@ -10,7 +10,7 @@ import { toolForPath } from '#lib/playground.ts';
  */
 export async function handle({ event, resolve }) {
   const slug = event.url.pathname.replace(/^\/|\/$/g, '');
-  const lang = getPostForSlug(slug)?.metadata.lang ?? toolForPath(event.url.pathname)?.lang ?? 'en';
+  const lang = getPostForSlug(slug)?.metadata.lang ?? playgroundLang(event.url.pathname) ?? 'en';
   return resolve(event, {
     transformPageChunk: ({ html }) => html.replace('%lang%', lang),
   });
