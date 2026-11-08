@@ -9,6 +9,12 @@ describe('PLAYGROUND_TOOLS', () => {
   it('has exactly one entry per route of src/routes/playground', () => {
     expect(PLAYGROUND_TOOLS.map((t) => t.slug).sort()).toEqual([...routeSlugs].sort());
   });
+  it('gives every tool a known language and section', () => {
+    for (const tool of PLAYGROUND_TOOLS) {
+      expect(['en', 'fr'], `${tool.slug} lang`).toContain(tool.lang);
+      expect(['tools', 'lab'], `${tool.slug} section`).toContain(tool.section);
+    }
+  });
   it('gives every tool a name and a description in English and French', () => {
     for (const tool of PLAYGROUND_TOOLS) {
       for (const lang of ['en', 'fr'] as const) {
