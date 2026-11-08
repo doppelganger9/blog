@@ -408,8 +408,10 @@
 
 <style>
 
-:global(main) {
+.box-timer {
   background-color: black;
+  border-radius: 8px;
+  padding: 1em 0;
   --main-color-rgb: 150, 10, 250;
   --secondary-color-rgb: 255, 255, 255;
   --prepare-start-color: yellow;
@@ -424,7 +426,6 @@
   --rest-warn-color: orange;
   --rest-tap-color: orange;
   --rest-end-color: blueviolet;
-  padding: 0 !important;
 }
 h1 {
   color: rgb(var(--main-color-rgb));
@@ -659,7 +660,7 @@ input:focus {outline:0;}
 
 </style>
 
-
+<div class="box-timer">
 <h1>🥊 Boxing Timer ⏱️</h1>
 
 <div id="info">
@@ -732,4 +733,5 @@ input:focus {outline:0;}
     </div>
   </div>
   {/if}
+</div>
 </div>

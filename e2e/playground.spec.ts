@@ -17,3 +17,25 @@ test.describe('playground pages', () => {
     });
   }
 });
+
+// TR-2: a playground page must not leave its styles on the rest of the site after a
+// client-side navigation (Svelte keeps the CSS of the pages already visited).
+test.describe('playground styles stay on their page', () => {
+  for (const slug of ['box-timer', 'falling-money', 'md']) {
+    test(`leaving ${slug} restores the site's layout`, async ({ page }) => {
+      await mockNetwork(page);
+      await visit(page, `/playground/${slug}`);
+      await page.locator('[data-cy="footer"] a[href="/privacy-policy"]').click();
+      await expect(page).toHaveURL(/privacy-policy/);
+      const styles = await page.evaluate(() => ({
+        mainBackground: getComputedStyle(document.querySelector('main')!).backgroundColor,
+        mainPadding: getComputedStyle(document.querySelector('main')!).paddingTop,
+        bodyOverflow: getComputedStyle(document.body).overflow,
+        bodyPadding: getComputedStyle(document.body).paddingTop,
+      }));
+      expect(styles.mainBackground).not.toBe('rgb(0, 0, 0)');
+      expect(styles.mainPadding).not.toBe('0px');
+      expect(styles.bodyOverflow).not.toBe('hidden');
+    });
+  }
+});
