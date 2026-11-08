@@ -423,10 +423,6 @@ C'est tout, et c'est déjà pas mal, non ?
   }
 
 
-	:global(body) {
-		padding: 0;
-	}
-
   .preview-content h1 {
     padding: 4rem 0 2rem 0;
   }

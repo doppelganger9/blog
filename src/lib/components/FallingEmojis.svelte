@@ -43,8 +43,14 @@
 </script>
 
 <style>
-  :global(body) {
+  /* a fixed layer over the viewport: the emojis falling out of it never make the page scroll,
+     and the page keeps its own scrolling (no global `overflow: hidden` on body) */
+  .sky {
+    position: fixed;
+    inset: 0;
     overflow: hidden;
+    pointer-events: none;
+    z-index: 10;
   }
 
   span {
@@ -53,6 +59,8 @@
   }
 </style>
 
-{#each confetti as c}
-  <span style="left: {c.x}%; top: {c.y}%; transform: scale({c.r})">{c.character}</span>
-{/each}
+<div class="sky" aria-hidden="true">
+  {#each confetti as c}
+    <span style="left: {c.x}%; top: {c.y}%; transform: scale({c.r})">{c.character}</span>
+  {/each}
+</div>
