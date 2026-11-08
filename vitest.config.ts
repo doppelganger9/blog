@@ -3,6 +3,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // tsconfig.json extends `$app/tsconfig`, which only the SvelteKit plugin resolves
+  oxc: { tsconfig: false },
   test: {
     include: ['src/**/*.test.{js,ts}'],
     environment: 'node',
