@@ -1,5 +1,5 @@
 import { test, expect, visit, mockNetwork } from './fixtures';
-import { PLAYGROUND_TOOLS, toolTitle } from '../src/lib/playground';
+import { PLAYGROUND_TOOLS, hubSections, toolTitle } from '../src/lib/playground';
 
 // Every playground page loads without a JavaScript error and gets its title, description and
 // <html lang> from the registry of src/lib/playground.ts.
@@ -23,6 +23,28 @@ test.describe('playground pages', () => {
       if (tool.slug !== 'simple-module-example') expect(logs).toEqual([]);
     });
   }
+});
+
+// TR-10, TR-11: the hub lists the tools, then the lab, and every card opens its tool.
+test.describe('playground hub', () => {
+  test('lists every tool in its section and opens it', async ({ page }) => {
+    await mockNetwork(page);
+    await visit(page, '/playground');
+    await expect(page).toHaveTitle('Playground · lacourt.dev');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /JWT/);
+    for (const section of hubSections()) {
+      const links = page.locator(`section[aria-labelledby="section-${section.id}"] li a`);
+      await expect(links).toHaveCount(section.tools.length);
+      await expect(links.first()).toHaveAttribute('href', `/playground/${section.tools[0].slug}`);
+    }
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Outils', 'Laboratoire']);
+    await expect(page.getByText('boxer le temps')).toBeVisible(); // TR-14
+    await expect(page.locator('a[href="/playground/simple-module-example"]')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Décodeur de JWT' }).click();
+    await expect(page).toHaveURL(/\/playground\/jwt$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
 });
 
 // TR-2: a playground page must not leave its styles on the rest of the site after a

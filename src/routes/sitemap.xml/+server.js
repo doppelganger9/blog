@@ -1,5 +1,6 @@
 import { getPublishedPosts } from '#lib/posts.js';
 import { siteUrl } from '#lib/stores/config.js';
+import { hubSections } from '#lib/playground.ts';
 
 export const prerender = true;
 
@@ -19,7 +20,8 @@ ${contextPaths.map(path => `
  */
 export function GET({ params }) {
   const posts = getPublishedPosts().map(post => post.slug);
-  const feed = renderSitemapXml([...posts, 'privacy-policy', '']);
+  const tools = hubSections().flatMap((section) => section.tools.map((tool) => `playground/${tool.slug}`));
+  const feed = renderSitemapXml([...posts, 'privacy-policy', 'playground/', ...tools, '']);
 
   return new Response(feed, {
     headers: {

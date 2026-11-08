@@ -1,8 +1,9 @@
 // The tools of /playground: one entry per route of src/routes/playground. Used for the <title>
 // and description of each tool page (src/routes/playground/+layout.svelte), its <html lang>
-// (src/hooks.server.js), and later for the /playground hub page.
+// (src/hooks.server.js), and the /playground hub page (src/routes/playground/+page.svelte).
 // `lang` is the language of the tool's interface; `section` is 'tools' (polished, promoted)
-// or 'lab' (experiments); `dynamicTitle` when the page manages its own <title>.
+// or 'lab' (experiments); `dynamicTitle` when the page manages its own <title>; `pun` explains
+// the name, discreetly, on the hub (TR-14); `hidden` keeps a page off the hub.
 
 export type Lang = 'en' | 'fr';
 export type Section = 'tools' | 'lab';
@@ -14,7 +15,12 @@ export interface PlaygroundTool {
   name: Record<Lang, string>;
   description: Record<Lang, string>;
   dynamicTitle?: boolean;
+  pun?: Record<Lang, string>;
+  hidden?: boolean;
 }
+
+/** Language of the /playground hub page. */
+export const HUB_LANG: Lang = 'fr';
 
 export const PLAYGROUND_TOOLS: PlaygroundTool[] = [
   { slug: 'accords', lang: 'fr', section: 'lab',
@@ -23,13 +29,13 @@ export const PLAYGROUND_TOOLS: PlaygroundTool[] = [
   { slug: 'app-review-links', lang: 'en', section: 'lab',
     name: { fr: "Liens d'avis App Store et Play Store", en: 'App review links' },
     description: { fr: "Générer des liens d'avis pour tester comment ils s'ouvrent sur mobile.", en: 'Generate app review links to test how they open on mobile devices.' } },
-  { slug: 'au-hasard', lang: 'fr', section: 'lab',
+  { slug: 'au-hasard', lang: 'fr', section: 'tools',
     name: { fr: 'Tirage au sort', en: 'Random order' },
     description: { fr: "Tirer au sort l'ordre de passage d'un daily ou d'un tour de table.", en: 'Draw a random speaking order for a daily meeting or a round table.' } },
   { slug: 'audio', lang: 'en', section: 'lab',
     name: { fr: 'Web Audio API', en: 'Web Audio API' },
     description: { fr: 'Charger un fichier MP3 et le jouer avec la Web Audio API.', en: 'Load an MP3 file and play it with the Web Audio API.' } },
-  { slug: 'bigeditabletext', lang: 'en', section: 'lab',
+  { slug: 'bigeditabletext', lang: 'en', section: 'tools',
     name: { fr: 'Texte en grand', en: 'Big text' },
     description: { fr: 'Afficher un texte en très grand, par exemple son estimation de planning poker.', en: 'Show a text in huge letters, for instance your planning poker estimate.' } },
   { slug: 'blabla', lang: 'en', section: 'lab',
@@ -50,13 +56,13 @@ export const PLAYGROUND_TOOLS: PlaygroundTool[] = [
   { slug: 'falling-money', lang: 'en', section: 'lab',
     name: { fr: "Pluie d'emojis", en: 'Falling emojis' },
     description: { fr: "Faire pleuvoir des emojis sur l'écran.", en: 'Make emojis rain on the screen.' } },
-  { slug: 'jwt', lang: 'en', section: 'lab',
+  { slug: 'jwt', lang: 'en', section: 'tools',
     name: { fr: 'Décodeur de JWT', en: 'JWT decoder' },
     description: { fr: "Décoder un JSON Web Token dans le navigateur, sans l'envoyer nulle part.", en: 'Decode a JSON Web Token in your browser, without sending it anywhere.' } },
   { slug: 'looper', lang: 'fr', section: 'lab',
     name: { fr: 'Enregistreur multipiste', en: 'Multitrack looper' },
     description: { fr: 'Enregistrer des pistes audio, les découper et les jouer en boucle.', en: 'Record audio tracks, trim them and play them in a loop.' } },
-  { slug: 'md', lang: 'fr', section: 'lab',
+  { slug: 'md', lang: 'fr', section: 'tools',
     name: { fr: 'Éditeur Markdown', en: 'Markdown editor' },
     description: { fr: 'Éditeur Markdown avec aperçu immédiat et diagrammes, gardé dans le navigateur.', en: 'Markdown editor with live preview and diagrams, kept in your browser.' } },
   { slug: 'poker-planning', lang: 'fr', section: 'lab',
@@ -65,28 +71,32 @@ export const PLAYGROUND_TOOLS: PlaygroundTool[] = [
   { slug: 'poll', lang: 'fr', section: 'lab',
     name: { fr: 'Sondage de sûreté psychologique', en: 'Psychological safety poll' },
     description: { fr: "Sondage sur la sûreté psychologique dans l'équipe.", en: 'A poll about psychological safety within the team.' } },
-  { slug: 'poupoulse', lang: 'fr', section: 'lab',
+  { slug: 'poupoulse', lang: 'fr', section: 'tools',
     name: { fr: 'Poupoulse', en: 'Poupoulse' },
-    description: { fr: 'Métronome visuel et sonore qui accélère pour travailler la vitesse.', en: 'Visual and audible metronome that speeds up to train your tempo.' } },
-  { slug: 'simple-module-example', lang: 'en', section: 'lab',
+    description: { fr: 'Métronome visuel et sonore qui accélère pour travailler la vitesse.', en: 'Visual and audible metronome that speeds up to train your tempo.' },
+    pun: { fr: 'Un pouls, avec un soupçon de poule et de poulpe.', en: 'A pulse, with a hint of hen (poule) and octopus (poulpe).' } },
+  { slug: 'simple-module-example', lang: 'en', section: 'lab', hidden: true,
     name: { fr: 'Exemple de module simple', en: 'Simple module example' },
     description: { fr: "Test du cycle de vie d'une page SvelteKit.", en: 'A test of the page lifecycle in SvelteKit.' } },
-  { slug: 'tab-counter', lang: 'fr', section: 'lab', dynamicTitle: true,
+  { slug: 'tab-counter', lang: 'fr', section: 'tools', dynamicTitle: true,
     name: { fr: "Chrono d'onglet", en: 'Tab timer' },
     description: { fr: "Le temps écoulé, affiché dans le titre de l'onglet.", en: 'Elapsed time, shown in the title of the browser tab.' } },
   { slug: 'tabasse', lang: 'fr', section: 'lab',
     name: { fr: 'TaBasse', en: 'TaBasse' },
-    description: { fr: 'Bac à sable audio et visuel dédié à la basse : gammes sur le manche.', en: 'Audio and visual sandbox for the bass guitar: scales on the fretboard.' } },
+    description: { fr: 'Bac à sable audio et visuel dédié à la basse : gammes sur le manche.', en: 'Audio and visual sandbox for the bass guitar: scales on the fretboard.' },
+    pun: { fr: 'Ta basse… et ça tabasse.', en: '« Ta basse » is your bass, and « ça tabasse » means it hits hard.' } },
   { slug: 'time-boxing', lang: 'en', section: 'lab',
     name: { fr: 'Time Boxing', en: 'Time Boxing' },
-    description: { fr: 'Une boîte à temps pour les ateliers et les réunions.', en: 'A time box for workshops and meetings.' } },
+    description: { fr: 'Une boîte à temps pour les ateliers et les réunions.', en: 'A time box for workshops and meetings.' },
+    pun: { fr: 'Le time boxing pris au pied de la lettre : boxer le temps.', en: 'Time boxing, taken literally: boxing the time.' } },
   { slug: 'typing-train', lang: 'en', section: 'lab',
     name: { fr: 'Typing Train', en: 'Typing Train' },
-    description: { fr: 'Un jeu pour entraîner sa vitesse de frappe au clavier.', en: 'A game to train your typing speed.' } },
+    description: { fr: 'Un jeu pour entraîner sa vitesse de frappe au clavier.', en: 'A game to train your typing speed.' },
+    pun: { fr: "On tape, on s'entraîne, et le train avance.", en: 'You type, you train, and the train moves on.' } },
   { slug: 'walking-bass', lang: 'fr', section: 'lab',
     name: { fr: 'Walking bass', en: 'Walking bass' },
     description: { fr: 'Générer une ligne de walking bass à partir d’une grille d’accords.', en: 'Generate a walking bass line from a chord chart.' } },
-  { slug: 'web-components', lang: 'en', section: 'lab',
+  { slug: 'web-components', lang: 'en', section: 'tools',
     name: { fr: 'Générateur de QR code', en: 'QR code generator' },
     description: { fr: 'Générer un QR code avec un web component.', en: 'Generate a QR code with a web component.' } },
 ];
@@ -99,6 +109,27 @@ export function findTool(slug: string): PlaygroundTool | undefined {
 export function toolForPath(pathname: string): PlaygroundTool | undefined {
   const slug = pathname.match(/^\/playground\/([^/.]+)/)?.[1];
   return slug ? findTool(slug) : undefined;
+}
+
+/** Language of a /playground page: the tool's, or the hub's. */
+export function playgroundLang(pathname: string): Lang | undefined {
+  if (/^\/playground\/?$/.test(pathname)) return HUB_LANG;
+  return toolForPath(pathname)?.lang;
+}
+
+export interface HubSection {
+  id: Section;
+  tools: PlaygroundTool[];
+}
+
+/** The sections of the hub, tools first, each sorted by name; hidden pages left out. */
+export function hubSections(lang: Lang = HUB_LANG): HubSection[] {
+  const collator = new Intl.Collator(lang, { sensitivity: 'base' });
+  return (['tools', 'lab'] as const).map((id) => ({
+    id,
+    tools: PLAYGROUND_TOOLS.filter((tool) => tool.section === id && !tool.hidden)
+      .sort((a, b) => collator.compare(a.name[lang], b.name[lang])),
+  }));
 }
 
 /** `<title>` of a tool page, in the language of the tool. */
