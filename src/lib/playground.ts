@@ -86,9 +86,9 @@ export const PLAYGROUND_TOOLS: PlaygroundTool[] = [
   { slug: 'walking-bass', lang: 'fr', section: 'lab',
     name: { fr: 'Walking bass', en: 'Walking bass' },
     description: { fr: 'Générer une ligne de walking bass à partir d’une grille d’accords.', en: 'Generate a walking bass line from a chord chart.' } },
-  { slug: 'web-components', lang: 'en', section: 'lab',
+  { slug: 'qr-code', lang: 'en', section: 'lab',
     name: { fr: 'Générateur de QR code', en: 'QR code generator' },
-    description: { fr: 'Générer un QR code avec un web component.', en: 'Generate a QR code with a web component.' } },
+    description: { fr: 'Générer un QR code à imprimer ou à télécharger, sans pistage ni expiration.', en: 'Generate a QR code to print or download, with no tracking and no expiry.' } },
 ];
 
 export function findTool(slug: string): PlaygroundTool | undefined {
