@@ -7,11 +7,6 @@
   import JSONFormatter from "#lib/components/JSONFormatter.svelte";
 </script>
 
-<svelte:head>
-  <title>dev-tools</title>
-  <meta name="description" content="developer tools" />
-</svelte:head>
-
 <TitleBar level='h3' />
 
 <h1 data-cy='blog-post-heading'>Developer Tools</h1>

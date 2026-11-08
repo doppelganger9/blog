@@ -4,11 +4,12 @@
   import { afterNavigate } from '$app/navigation';
   import { tick } from 'svelte';
   import { page } from '$app/state';
+  import { toolForPath } from '#lib/playground.ts';
 
-  // `<html lang>`: the post's language on a post page, English elsewhere. The prerendered
+  // `<html lang>`: the post's language on a post page, the tool's on a playground page, English elsewhere. The prerendered
   // pages get it from src/hooks.server.js; this keeps it right after client-side navigations.
   afterNavigate(() => {
-    document.documentElement.lang = page.data?.metadata?.lang ?? 'en';
+    document.documentElement.lang = page.data?.metadata?.lang ?? toolForPath(page.url.pathname)?.lang ?? 'en';
   });
 
   // GoatCounter (src/app.html) counts the first page view when count.js loads; the pages
