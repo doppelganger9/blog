@@ -19,6 +19,9 @@ jobs:
         node-version: 24.x
     - name: npm install
       run: npm ci
+    - name: Unit tests
+      # pure logic extracted from the components (src/lib/**/*.test.*), run by Vitest
+      run: npm run test:unit
     - name: Install Playwright Chromium
       run: npx playwright install --with-deps chromium
     - name: build
