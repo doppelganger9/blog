@@ -25,7 +25,7 @@ test.describe('playground pages', () => {
   }
 });
 
-// TR-10, TR-11: the hub lists the tools, then the lab, and every card opens its tool.
+// TR-10, TR-11, TR-14: the hub lists the tools, then the lab, and every card opens its tool.
 test.describe('playground hub', () => {
   test('lists every tool in its section and opens it', async ({ page }) => {
     await mockNetwork(page);
@@ -39,12 +39,27 @@ test.describe('playground hub', () => {
       await expect(links.first()).toHaveAttribute('href', `/playground/${section.tools[0].slug}`);
     }
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Outils', 'Laboratoire']);
-    await expect(page.getByText('boxer le temps')).toBeVisible(); // TR-14
+    await expect(page.getByText('Mettre les réunions K.-O.')).toBeVisible(); // TR-14
     await expect(page.locator('a[href="/playground/simple-module-example"]')).toHaveCount(0);
     await page.getByRole('link', { name: 'Décodeur de JWT' }).click();
     await expect(page).toHaveURL(/\/playground\/jwt$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
+});
+
+test('a tool with a pun in its name explains it, folded', async ({ page }) => {
+  await mockNetwork(page);
+  await visit(page, '/playground/poupoulse');
+  const why = page.locator('details.why');
+  await expect(why.locator('p')).toBeHidden();
+  await why.getByText('Pourquoi ce nom ?').click();
+  await expect(why.locator('p')).toContainText('poulpe');
+});
+
+test('robots.txt lets crawlers in the polished tools only (TR-10)', async ({ request }) => {
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toContain('Disallow: /playground/accords\n');
+  expect(robots).not.toMatch(/Disallow: \/playground\/(jwt)?\n/);
 });
 
 // TR-2: a playground page must not leave its styles on the rest of the site after a
