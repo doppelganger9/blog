@@ -71,6 +71,7 @@
 
   .controls {
     display: flex;
+    flex-wrap: wrap; /* TR-6: one control per line on a phone */
     gap: 20px;
     margin-bottom: 2rem;
     align-items: center;
