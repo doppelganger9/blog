@@ -241,6 +241,8 @@
 {/if} 
 
 <style>
+  /* TR-6: the 40 characters of the identifier field must not widen the page on a phone */
+  #userIdentifier { max-width: 100%; box-sizing: border-box; }
   .question {
     color: darkorchid;
   }

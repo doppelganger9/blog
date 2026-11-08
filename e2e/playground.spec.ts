@@ -62,6 +62,19 @@ test('robots.txt lets crawlers in the polished tools only (TR-10)', async ({ req
   expect(robots).not.toMatch(/Disallow: \/playground\/(jwt)?\n/);
 });
 
+// TR-6: no page of the playground is wider than a phone (wide drawings scroll inside their box)
+test.describe('playground pages on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  for (const slug of ['', ...PLAYGROUND_TOOLS.map((tool) => tool.slug)]) {
+    test(`${slug || 'hub'} has no horizontal scroll at 390 px`, async ({ page }) => {
+      await mockNetwork(page);
+      await visit(page, `/playground/${slug}`);
+      await page.waitForLoadState('load');
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+  }
+});
+
 // TR-2: a playground page must not leave its styles on the rest of the site after a
 // client-side navigation (Svelte keeps the CSS of the pages already visited).
 test.describe('playground styles stay on their page', () => {
