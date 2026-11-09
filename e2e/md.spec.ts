@@ -49,3 +49,10 @@ test.describe('md', () => {
     await expect(editor(page)).toHaveValue('# Mes notes');
   });
 });
+
+test('links the specifications of the syntax (TR-13)', async ({ page }) => {
+  await mockNetwork(page);
+  await visit(page, '/playground/md');
+  await expect(page.locator('.preview-content a[href="https://spec.commonmark.org/"]')).toBeVisible();
+  await expect(page.locator('.preview-content a[href="https://github.github.com/gfm/"]')).toBeVisible();
+});
