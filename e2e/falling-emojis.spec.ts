@@ -13,10 +13,12 @@ test.describe('falling-emojis', () => {
 
   test('changes the rain from the form and puts it in the link', async ({ page }) => {
     await visit(page, '/playground/falling-emojis');
-    await expect(page.locator('.sky span')).toHaveCount(50); // hydrated
-    await page.getByLabel('Emojis').fill('🎂🎁');
-    await page.getByRole('button', { name: 'Faire pleuvoir' }).click();
-    await expect(page).toHaveURL(/#%F0%9F%8E%82%F0%9F%8E%81$/);
+    // the prerendered page already shows the 50 drops: retry until the form is hydrated
+    await expect(async () => {
+      await page.getByLabel('Emojis').fill('🎂🎁');
+      await page.getByRole('button', { name: 'Faire pleuvoir' }).click();
+      await expect(page).toHaveURL(/#%F0%9F%8E%82%F0%9F%8E%81$/, { timeout: 1000 });
+    }).toPass();
     expect(new Set(await page.locator('.sky span').allTextContents())).toEqual(new Set(['🎂', '🎁']));
   });
 });
