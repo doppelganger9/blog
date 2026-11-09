@@ -1,6 +1,7 @@
 import { test, expect, visit, mockNetwork } from './fixtures';
 
 // JWT decoder: decoding rules are unit-tested in src/lib/jwt.test.ts; these tests check the page.
+const SAMPLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
 const b64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
 test.describe('jwt', () => {
@@ -8,6 +9,12 @@ test.describe('jwt', () => {
     await page.clock.setFixedTime(new Date('2026-11-08T12:00:00Z'));
     await mockNetwork(page);
     await visit(page, '/playground/jwt');
+    // hydrated once clearing the token clears the decoded header (the prerendered page shows the sample)
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Clear' }).click();
+      await expect(page.getByLabel('Header')).toHaveValue('', { timeout: 500 });
+    }).toPass();
+    await page.getByLabel('Token', { exact: true }).fill(SAMPLE);
   });
 
   test('decodes a real-life token with base64url characters and accents (JWT-1, JWT-3)', async ({ page }) => {
