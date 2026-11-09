@@ -35,7 +35,8 @@ test.describe('poupoulse', () => {
     await page.getByRole('button', { name: 'Start' }).click();
     await page.clock.runFor(7500);
     const kinds = (await sounds(page)).map((s) => (s.src.includes('tap') ? 'A' : '.'));
-    expect(kinds.join('')).toBe('A...A...');
+    // the clock still flows in real time between the steps: a ninth beat may have started
+    expect(kinds.join('')).toMatch(/^A\.\.\.A\.\.\.(A)?$/);
   });
 
   test('speeds up every N measures and resets to the starting tempo (POU-5)', async ({ page }) => {
