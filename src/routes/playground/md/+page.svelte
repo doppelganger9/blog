@@ -29,6 +29,8 @@ Celui-ci se met à jour dynamiquement.
 
 J'utilise la librairie [marked.js](https://marked.js.org/) pour calculer ce rendu, contrairement au reste de ce blog qui habituellement utilise une autre chaîne de transformation \`markdown -> HTML\`.
 
+La syntaxe est celle de [CommonMark](https://spec.commonmark.org/), la spécification du Markdown, plus les extensions de [GitHub Flavored Markdown](https://github.github.com/gfm/) : tableaux, cases à cocher, texte barré et liens automatiques. En cas de doute sur un rendu, ce sont les références, avec leurs exemples numérotés.
+
 J'ai adapté ce que j'ai mis en place sur le blog pour qu'on retrouve ici sur \`marked.js\`:
 
 - Les Emojis présent un peu partout sont transformés pour être plus accessibles et cross-platform en utilisant Twemojis (j'en parlais [dans un ancien article](/2019/03/14) sur une technique similaire pour les articles du blog, ici c'est adapté pour \`marked.js\`).
