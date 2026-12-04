@@ -195,7 +195,7 @@ import { Scale, Chord, Progression } from 'tonal';
 	.selectors-group select:last-child { flex-grow: 1; }
 
 	.card { background-color: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
-	.selection { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+	.selection { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
 	.selection select { flex-grow: 1; }
 
 

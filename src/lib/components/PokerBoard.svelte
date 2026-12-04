@@ -90,7 +90,7 @@
 		<h2>Cher {myName}, ton vote :</h2>
 		<div class="card-deck">
 			{#each roomState.activeSequence as value}
-				<Card {value} isSelected={selectedVote === value} onVote={(e) => {console.log("pokerboard-card-handler", e, value); handleVote(value);}} />
+				<Card {value} isSelected={selectedVote === value} onVote={() => handleVote(value)} />
 			{/each}
 		</div>
 	</section>

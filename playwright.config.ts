@@ -21,6 +21,9 @@ export default defineConfig({
     locale: 'en-US',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // a Chromium already installed elsewhere (e.g. a cloud sandbox whose browsers do not match
+    // this @playwright/test version): PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome npm test
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {},
   },
   // visual regression tests (e2e/visual.spec.ts): reference images in e2e/__screenshots__/<project>/
   snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{arg}{ext}',

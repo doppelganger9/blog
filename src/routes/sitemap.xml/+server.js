@@ -1,5 +1,6 @@
 import { getPublishedPosts } from '#lib/posts.js';
 import { siteUrl } from '#lib/stores/config.js';
+import { crawlerRules } from '#lib/playground.ts';
 
 export const prerender = true;
 
@@ -19,7 +20,7 @@ ${contextPaths.map(path => `
  */
 export function GET({ params }) {
   const posts = getPublishedPosts().map(post => post.slug);
-  const feed = renderSitemapXml([...posts, 'privacy-policy', '']);
+  const feed = renderSitemapXml([...posts, 'privacy-policy', ...crawlerRules().sitemap, '']);
 
   return new Response(feed, {
     headers: {

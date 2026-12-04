@@ -236,7 +236,6 @@
 	}
 
 	function handleMouseUp() {
-    console.log("handleMouseUp", dragging);
     //if (!dragging) return;
 		dragging = null;
     draw();

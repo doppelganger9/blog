@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import { SoundBank, animationLoop } from '#lib/audio.ts';
   import { Timer } from '#lib/chrono.ts';
 
   /**
@@ -170,7 +171,6 @@
 
   class TimerStatus {
     timer: Timer;
-    frame: number;
     progress = 0;
     elapsed = 0;
     currentPhaseStart = 0;
@@ -222,6 +222,16 @@
    * 
    */
 
+  // TR-4: the loop is stopped and the sounds silenced when the page is left
+  let stopLoop: (() => void) | undefined;
+  const sounds = new SoundBank({
+    gong1: '/gong1.mp3',
+    gong3: '/gong.mp3',
+    tap: '/tap.mp3',
+    warning: '/Warning.mp3',
+    workoutFinished: '/workout_finished.wav',
+  });
+
   async function startWorkout() {
     let plan = timerConfig.planWorkout();
     timerStatus.timer = new Timer({
@@ -230,18 +240,17 @@
       perf: window.performance
     });
     timerStatus.timer.start();
-
-    (async function refreshTimer() {
-      if (timerStatus.timer.update()) {
-        timerStatus.frame = window.requestAnimationFrame(refreshTimer);
-        timerStatus.progress = +timerStatus.timer.elapsed / +timerStatus.timer.duration;
+    await sounds.unlock(); // TR-3: the click on START lets the sounds play
+    stopLoop?.();
+    stopLoop = animationLoop(
+      () => {
+        const running = timerStatus.timer.update();
+        if (running) timerStatus.progress = +timerStatus.timer.elapsed / +timerStatus.timer.duration;
+        else resetProgress(timerStatus.timer);
         plan = tickProgress(timerStatus.timer, plan);
-        tick();
-      } else {
-        resetProgress(timerStatus.timer);
-        plan = tickProgress(timerStatus.timer, plan);
-      };
-    })();
+        return running;
+      },
+    );
   }
 
   function tickProgress(timer: Timer, plan: PlannedPhaseEvent[]) {
@@ -262,25 +271,24 @@
   }
 
   function triggerPhaseEvent(timer: Timer, phaseEvent : PlannedPhaseEvent) {
-      //console.log('at ' + timer.elapsed + ' play sound for ' + phaseEvent.phase + "-" + phaseEvent.event);
-      let sound2play;
+      let sound2play: Parameters<typeof sounds.play>[0] | undefined;
       switch(phaseEvent.phase + '-' + phaseEvent.event) {
         case 'workout-start':
-          sound2play = workoutFinishedAudioFileBuffer;
+          sound2play = 'workoutFinished';
           break;
         case 'workout-warn':
           break;
         case 'workout-end':
           timerStatus.currentPhaseStart += timerStatus.elapsed;
-          sound2play = workoutFinishedAudioFileBuffer;
+          sound2play = 'workoutFinished';
           break;
         case 'prepare-start':
           break;
         case 'prepare-warn':
-          sound2play = warningAudioFileBuffer;
+          sound2play = 'warning';
           break;
         case 'prepare-tap':
-          sound2play = tapAudioFileBuffer;
+          sound2play = 'tap';
           break;
         case 'prepare-end':
           timerStatus.currentPhaseStart += timerStatus.elapsed;
@@ -288,32 +296,32 @@
         case 'rest-start':
           break;
         case 'rest-warn':
-          sound2play = warningAudioFileBuffer;
+          sound2play = 'warning';
           break;
         case 'rest-tap':
-          sound2play = tapAudioFileBuffer;
+          sound2play = 'tap';
           break;
         case 'rest-end':
           timerStatus.currentPhaseStart += timerStatus.elapsed;
           break;
         case 'round-start':
-          sound2play = gong1AudioFileBuffer;
+          sound2play = 'gong1';
           break;
         case 'round-warn':
-          sound2play = warningAudioFileBuffer;
+          sound2play = 'warning';
           break;
         case 'round-tap':
-          sound2play = tapAudioFileBuffer;
+          sound2play = 'tap';
           break;
         case 'round-end':
           timerStatus.currentPhaseStart += timerStatus.elapsed;
-          sound2play = gong3AudioFileBuffer;
+          sound2play = 'gong3';
           break;
         default:
           break;
       }
       if (sound2play) { 
-        playSound(audioContext, sound2play);
+        sounds.play(sound2play);
       }
       if (phaseEvent.phase != 'workout') {
         timerStatus.currentPhaseClass = phaseEvent.phase.toLocaleLowerCase()+"-"+phaseEvent.event;
@@ -325,28 +333,6 @@
       }
   }
 
-
-  let gong1AudioFileBuffer, gong3AudioFileBuffer, warningAudioFileBuffer, whistleAudioFileBuffer, tapAudioFileBuffer, workoutFinishedAudioFileBuffer;
-  let audioContext;
-
-  async function loadSound(audioContext, url) {
-    let request = await fetch(url);
-    let data = await request.arrayBuffer();
-
-    return await (new Promise((resolve, reject) => {
-      audioContext.decodeAudioData(data, function(buffer) {
-        resolve(buffer);
-      });
-    }));
-  }
-
-  function playSound(audioContext, buffer) {
-    let source = audioContext.createBufferSource(); // creates a sound source
-    source.buffer = buffer;                         // tell the source which sound to play
-    source.connect(audioContext.destination);       // connect the source to the audioContext's destination (the speakers)
-    source.start(0);                                // play the source now
-                                                    // note: on older systems, may have to use deprecated noteOn(time);
-  }
 
   function preset(index: number) {
     // TODO better handle this to save/load presets. currently hardcoded
@@ -388,28 +374,22 @@
     }
   }
 
-  onMount(async () => {
-    // Fix up prefixing
-    window.AudioContext = window.AudioContext || window['webkitAudioContext'];
-    audioContext = new AudioContext();
-
-    gong1AudioFileBuffer = await loadSound(audioContext, `/gong1.mp3`);
-    gong3AudioFileBuffer = await loadSound(audioContext, `/gong.mp3`);
-    tapAudioFileBuffer = await loadSound(audioContext, `/tap.mp3`);
-    warningAudioFileBuffer = await loadSound(audioContext, `/Warning.mp3`);
-    whistleAudioFileBuffer = await loadSound(audioContext, `/whistle.mp3`);
-    workoutFinishedAudioFileBuffer = await loadSound(audioContext, `/workout_finished.wav`);
+  onMount(() => {
+    sounds.load();
   });
 
   onDestroy(() => {
-    timerStatus && timerStatus.timer && timerStatus.timer.stop();
-  })
+    stopLoop?.();
+    sounds.close();
+  });
 </script>
 
 <style>
 
-:global(main) {
+.box-timer {
   background-color: black;
+  border-radius: 8px;
+  padding: 1em 0;
   --main-color-rgb: 150, 10, 250;
   --secondary-color-rgb: 255, 255, 255;
   --prepare-start-color: yellow;
@@ -424,7 +404,6 @@
   --rest-warn-color: orange;
   --rest-tap-color: orange;
   --rest-end-color: blueviolet;
-  padding: 0 !important;
 }
 h1 {
   color: rgb(var(--main-color-rgb));
@@ -659,7 +638,7 @@ input:focus {outline:0;}
 
 </style>
 
-
+<div class="box-timer">
 <h1>🥊 Boxing Timer ⏱️</h1>
 
 <div id="info">
@@ -732,4 +711,5 @@ input:focus {outline:0;}
     </div>
   </div>
   {/if}
+</div>
 </div>

@@ -1,18 +1,20 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { beatInterval, playBeat, type MetronomeState } from '#lib/metronome.ts';
 
-  let bpm = 80;
-  let originalBpm = bpm;
-  let timeSignature = 4;
-  let isRunning = false;
-  let currentBeat = 0;
-  let tempoStep = 5;
-  let stepEveryXMeasures = 4;
-  let beatCounter = 0;
-  let measureCount = 0;
-  let mute = false;
-  let interval: ReturnType<typeof setInterval>;
-  let circleEl: HTMLDivElement | null = null;
+  let bpm = $state(80);
+  let startBpm = $state(80); // tempo at the last start, for "Reset BPM" (POU-5)
+  let timeSignature = $state(4);
+  let tempoStep = $state(5);
+  let stepEveryXMeasures = $state(4);
+  let maxBpm = $state(200);
+  let mute = $state(false);
+  let isRunning = $state(false);
+  let currentBeat = $state(0); // beat being played, 0 = downbeat
+  let measureCount = $state(0);
+  let pulse = $state(0); // changes at every beat to restart the animation
+  let machine: MetronomeState = { bpm: 80, beat: 0, measures: 0 };
+  let timeout: ReturnType<typeof setTimeout> | undefined;
 
   function playSound(path: string) {
     if (mute) return;
@@ -21,54 +23,37 @@
   }
 
   function tick() {
-    const beat = currentBeat;
-
-    if (beat === 2) {
-      console.log('Accent beat');
-      playSound('/tap.mp3');
-    } else {
-      playSound('/metronome.mp3');
-    }
-
-    if ((beat + 1) % timeSignature === 0) {
-      beatCounter++;
-      measureCount++;
-      if (beatCounter % stepEveryXMeasures === 0) {
-        bpm += tempoStep;
-      }
-    }
-
-    currentBeat = (beat + 1) % timeSignature;
-
-    // Reset animation by toggling the style
-    if (circleEl) {
-      circleEl.style.animation = 'none';
-      // force reflow
-      void circleEl.offsetHeight;
-      circleEl.style.animation = '';
-    }
+    // the tempo typed during the run is taken into account at the next beat (POU-1)
+    machine = { ...machine, bpm };
+    const { played, next } = playBeat(machine, { beatsPerMeasure: timeSignature, step: tempoStep, measuresPerStep: stepEveryXMeasures, maxBpm });
+    playSound(played.kind === 'accent' ? '/tap.mp3' : '/metronome.mp3');
+    currentBeat = played.beat;
+    pulse += 1;
+    machine = next;
+    measureCount = next.measures;
+    bpm = next.bpm;
+    timeout = setTimeout(tick, beatInterval(bpm));
   }
 
   function startMetronome() {
     stopMetronome();
-    currentBeat = -1;
-    beatCounter = 0;
+    startBpm = bpm;
+    machine = { bpm, beat: 0, measures: 0 };
     measureCount = 0;
     isRunning = true;
     tick();
-    interval = setInterval(tick, 60000 / bpm);
   }
 
   function stopMetronome() {
-    clearInterval(interval);
+    clearTimeout(timeout);
     isRunning = false;
   }
 
   function resetBpm() {
-    bpm = originalBpm;
+    bpm = startBpm;
   }
 
-  onDestroy(() => clearInterval(interval));
+  onDestroy(stopMetronome);
 </script>
 
 <style>
@@ -99,9 +84,6 @@
     background: radial-gradient(circle, rgba(255, 71, 87, 0.9), rgba(255, 87, 34, 0.6));
   }
 
-  .sub-accent {
-    background: radial-gradient(circle, rgba(249, 71, 255, 0.9), rgba(255, 34, 181, 0.6));
-  }
 
   .non-accent {
     background: radial-gradient(circle, rgba(255, 179, 71, 0.8), rgba(255, 204, 51, 0.5));
@@ -113,7 +95,7 @@
 
   @keyframes pulse {
     0% { transform: scale(1); opacity: 0.2; }
-    50% { transform: scale(10); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 1; }
     100% { transform: scale(1); opacity: 0.2; }
   }
 
@@ -132,6 +114,9 @@
   input, button {
     font-size: 1rem;
   }
+  input.small {
+    width: 4em;
+  }
 
   .mesure {
     font-size: 1.5rem;
@@ -146,13 +131,15 @@
 <div class="page">
   <h1>🐙 Poupoulse 🐓 {bpm} BPM</h1>
   {#if isRunning}
-    <div
-      bind:this={circleEl}
-      class="circle {currentBeat === 3 ? 'accent' : ( currentBeat === 1 ? 'sub-accent' : 'non-accent')}"
-      style={`--pulse-duration: ${60000 / bpm}ms`}
-    >
-      {currentBeat + 1}
-    </div>
+    {#key pulse}
+      <div
+        class="circle {currentBeat === 0 ? 'accent' : 'non-accent'}"
+        style={`--pulse-duration: ${60000 / bpm}ms`}
+        data-beat={currentBeat + 1}
+      >
+        {currentBeat + 1}
+      </div>
+    {/key}
   {:else}
     <div class="circle paused" style="--pulse-duration: 0s;">
       <span>⏸️</span>
@@ -164,11 +151,13 @@
   <div class="controls">
     <label>BPM <input type="number" bind:value={bpm} /></label>
     <label>Mesure (temps) <input type="number" bind:value={timeSignature} min="1" /></label>
-    <label>+{tempoStep} BPM tous les <input type="number" bind:value={stepEveryXMeasures} /> mesures</label>
+    <label>Accélération (BPM) <input type="number" bind:value={tempoStep} min="0" class="small" /></label>
+    <label>toutes les <input type="number" bind:value={stepEveryXMeasures} min="1" class="small" /> mesures</label>
+    <label>Jusqu'à <input type="number" bind:value={maxBpm} min="20" /> BPM</label>
     <label><input type="checkbox" bind:checked={mute} /> Mute</label>
-    <button on:click={isRunning ? stopMetronome : startMetronome}>
+    <button onclick={isRunning ? stopMetronome : startMetronome}>
       {isRunning ? 'Stop' : 'Start'}
     </button>
-    <button on:click={resetBpm}>Reset BPM</button>
+    <button onclick={resetBpm}>Reset BPM ({startBpm})</button>
   </div>
 </div>

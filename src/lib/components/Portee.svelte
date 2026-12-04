@@ -67,7 +67,6 @@
 
   $effect(() => {
     if (notes.length) {
-      console.log(`Drawing notes on staff: ${notes.join(', ')} with clef: ${clef}`);
       drawNotes(notes, clef);
     }
   });
@@ -84,6 +83,7 @@
     border-radius: 1rem;
     padding: 1.5rem;
     max-width: 800px;
+    min-width: 0;
     margin: auto;
     display: flex;
     flex-direction: column;
@@ -95,5 +95,8 @@
     padding: 1rem;
     border-radius: 0.5rem;
     box-shadow: 0 0 10px rgba(0,0,0,0.05);
+    overflow-x: auto; /* the staff is drawn at a fixed width: it scrolls on a phone (TR-6) */
+    max-width: 100%; /* VexFlow 5.6 sets an inline width on this container, wider than a phone */
+    box-sizing: border-box;
   }
 </style>

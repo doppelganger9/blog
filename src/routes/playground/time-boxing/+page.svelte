@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { tick, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
+  import { SoundBank, animationLoop } from '#lib/audio.ts';
   import { Speech } from '#lib/speech.js';
   import { Timer } from '#lib/chrono.ts';
   import FallingEmojis from '#lib/components/FallingEmojis.svelte';
 
   let speech: Speech;
   let timer: Timer;
-  let frame: number;
   let progress = 0;
   let timerFinished = false;
 
@@ -22,68 +22,52 @@
     enableSpeech: true,
   };
 
+  // gong played on start and end; the context is unlocked by the click on Start (TR-3)
+  const sounds = new SoundBank({ gong: '/gong.mp3' });
+  let stopLoop: (() => void) | undefined;
+  let left = false; // the page was left: no more sound nor speech (TR-4)
+
   async function startTimeBox() {
+    stopLoop?.();
+    await sounds.unlock();
+    timerFinished = false;
     if (timebox.enableSpeech) {
-      timerFinished = false;
-      playSound(audioContext, gongAudioFileBuffer)
+      sounds.play('gong');
       await speech.utterAndWaitUntilFinished('starting time box!');
+      if (left) return;
     }
     timer = new Timer({
       perf: window.performance,
       duration: timebox.duration || 5000,
     });
     timer.start();
-    (async function refreshTimer() {
-      if (timer.update()) {
-        frame = window.requestAnimationFrame(refreshTimer);
+    stopLoop = animationLoop(
+      () => {
+        const running = timer.update();
         progress = +timer.elapsed / +timer.duration;
-        tick();
-      } else {
+        return running;
+      },
+      async () => {
         if (timebox.enableSpeech) {
-          playSound(audioContext, gongAudioFileBuffer)
+          sounds.play('gong');
           await speech.utterAndWaitUntilFinished('time box ended!');
-          timerFinished = true;
-          //setTimeout(() => {timerFinished = false;}, 5000);
-          // TODO: only let X emojis fall as part of the animation instead of brutally ending it!
         }
-      };
-    })();
+        if (!left) timerFinished = true;
+        // TODO: only let X emojis fall as part of the animation instead of brutally ending it!
+      },
+    );
   }
 
-  let gongAudioFileBuffer;
-  let audioContext;
-
-  async function loadSound(audioContext, url) {
-    let request = await fetch(url);
-    let data = await request.arrayBuffer();
-
-    return await (new Promise((resolve, reject) => {
-      audioContext.decodeAudioData(data, function(buffer) {
-        resolve(buffer);
-      });
-    }));
-  }
-
-  function playSound(audioContext, buffer) {
-    let source = audioContext.createBufferSource(); // creates a sound source
-    source.buffer = buffer;                    // tell the source which sound to play
-    source.connect(audioContext.destination);       // connect the source to the audioContext's destination (the speakers)
-    source.start(0);                           // play the source now
-                                               // note: on older systems, may have to use deprecated noteOn(time);
-  }
-
-  onMount(async () => {
+  onMount(() => {
     speech = new Speech({synth: globalThis.speechSynthesis, rate:1, pitch:1, lang:'en-US', volume:10});
-
-    // Fix up prefixing
-    window.AudioContext = window.AudioContext || window['webkitAudioContext'];
-    audioContext = new AudioContext();
-
-    gongAudioFileBuffer = await loadSound(audioContext, `/gong.mp3`);
+    sounds.load();
   });
   onDestroy(() => {
-    timer && timer.stop();
-  })
+    left = true;
+    stopLoop?.();
+    sounds.close();
+    globalThis.speechSynthesis?.cancel();
+  });
 </script>
 
 <style>

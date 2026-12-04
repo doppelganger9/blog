@@ -10,3 +10,5 @@ node_modules
 lambda/functions-build/
 lambda/.netlify/
 npm-cache/
+/reports/
+.stryker-tmp/

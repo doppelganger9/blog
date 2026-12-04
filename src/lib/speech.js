@@ -64,7 +64,6 @@ export class Speech {
     if (!voiceForLang || voiceForLang.length <= 0) {
       console.error(`no voices for lang ${lang}`);
     } else {
-      console.debug(`${voiceForLang.length} voices found for lang ${lang}`);
     }
     // Google voice is the best, and usually the last.
     return (voiceForLang && voiceForLang.length > 0) ? voiceForLang[voiceForLang.length-1] : undefined;
