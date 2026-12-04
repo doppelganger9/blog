@@ -5,14 +5,13 @@
 
   // A text in huge letters: a planning poker card shown on a phone, a sign at a concert...
   let text = $state('1');
-  let hidden = $state(false); // card face down until revealed (DEMO-13)
   let sequence = $state('fibonacci');
   let w = $state(0);
   let h = $state(0);
   let box: HTMLDivElement | undefined = $state();
   let wakeLock: { release(): Promise<void> } | null = null;
 
-  const size = $derived(fitFontSize(w - 20, h, hidden ? '?' : text));
+  const size = $derived(fitFontSize(w - 20, h, text));
 
   // Random CSS texture on each visit (replaces source.unsplash.com/featured, shut down in 2024).
   const PATTERNS = [
@@ -49,22 +48,20 @@
     wakeLock = null;
   }
 
-  async function showCard(value: string) {
+  // the card buttons are shortcuts: they fill the text, which stays editable
+  function showCard(value: string) {
     text = value;
-    hidden = true;
     history.replaceState(null, '', `#texte=${encodeURIComponent(value)}`);
-    try { await box?.requestFullscreen(); } catch { /* not allowed: the card stays in the page */ }
   }
 
-  function reveal() {
-    hidden = false;
+  async function fullscreen() {
+    try { await box?.requestFullscreen(); } catch { /* not allowed: the text stays in the page */ }
   }
 </script>
 
 <h1>Big Text</h1>
 <p class="help">
-  Type a text, or pick a planning poker card: it is shown face down full screen, double-tap (or press Enter) to reveal it
-  to everyone at the same time.
+  Type a text, or pick a planning poker card as a shortcut; the text stays editable. Full screen keeps the screen on.
 </p>
 
 <div class="cards">
@@ -74,6 +71,7 @@
   {#each SEQUENCES[sequence] as value}
     <button class="card" onclick={() => showCard(value)}>{value}</button>
   {/each}
+  <button class="fullscreen" onclick={fullscreen}>⛶ Full screen</button>
 </div>
 
 <div
@@ -82,28 +80,15 @@
   bind:this={box}
   bind:clientWidth={w}
   bind:clientHeight={h}
-  ondblclick={reveal}
   role="presentation"
 >
-  {#if hidden}
-    <!-- a single tap does nothing, so that the card is not revealed by accident -->
-    <div
-      class="text face-down"
-      style="font-size: {size}px; line-height: {h}px"
-      role="button"
-      tabindex="0"
-      aria-label="Reveal the card (double-tap or Enter)"
-      ondblclick={reveal}
-      onkeydown={(e) => e.key === 'Enter' && reveal()}
-    >?</div>
-  {:else}
-    <input type="text" class="text" aria-label="Big text" style="font-size: {size}px" bind:value={text} />
-  {/if}
+  <input type="text" class="text" aria-label="Big text" style="font-size: {size}px" bind:value={text} />
 </div>
 
 <style>
   .help { margin-top: 0; }
   .cards { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; align-items: center; }
+  .fullscreen { margin-left: auto; padding: 0.4rem 0.8rem; cursor: pointer; }
   .card { min-width: 2.6rem; padding: 0.4rem 0.6rem; font-size: 1.1rem; font-weight: bold; border-radius: 6px; border: 2px solid #333; background: white; cursor: pointer; }
   .image-container {
     position: relative; /* Needed to position the cutout text in the middle of the image */
@@ -129,5 +114,4 @@
     inset: 0;
     mix-blend-mode: screen; /* This makes the cutout text possible */
   }
-  .face-down { cursor: pointer; user-select: none; }
 </style>
