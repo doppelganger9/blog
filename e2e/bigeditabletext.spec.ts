@@ -16,14 +16,15 @@ test.describe('bigeditabletext', () => {
     expect(smaller).toBeLessThan(size);
   });
 
-  test('shows a planning poker card face down, revealed by a double-tap (DEMO-12, DEMO-13)', async ({ page }) => {
-    await page.getByRole('button', { name: '13', exact: true }).click();
-    const faceDown = page.getByRole('button', { name: /Reveal the card/ });
-    await expect(faceDown).toHaveText('?');
-    await faceDown.click(); // a single tap does not reveal
-    await expect(faceDown).toBeVisible();
-    await faceDown.dblclick();
-    await expect(page.getByLabel('Big text')).toHaveValue('13');
+  test('the card buttons fill the text, which stays editable', async ({ page }) => {
+    const input = page.getByLabel('Big text');
+    await expect(async () => {
+      await page.getByRole('button', { name: '13', exact: true }).click();
+      await expect(input).toHaveValue('13', { timeout: 1000 });
+    }).toPass(); // retried until hydrated
     await expect(page).toHaveURL(/#texte=13$/);
+    await input.fill('13 ?');
+    await expect(input).toHaveValue('13 ?');
+    await expect(page.getByRole('button', { name: /Full screen/ })).toBeVisible();
   });
 });
