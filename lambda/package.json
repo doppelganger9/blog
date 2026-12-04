@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@netlify/functions": "5.3.0",
-    "netlify-cli": "27.16.1"
+    "netlify-cli": "27.20.1"
   },
   "dependencies": {
     "airtable": "0.12.2",
