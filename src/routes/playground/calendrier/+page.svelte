@@ -1,0 +1,335 @@
+<script>
+  import { onMount } from 'svelte';
+  import {
+    STATES, isoDay, daysOfMonth, publicHolidays, fetchSchoolHolidays,
+    encodeMonth, decodeMonth, monthStats,
+  } from '#lib/calendar.js';
+
+  const STORAGE_KEY = 'playground-calendrier';
+  const WEEKDAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+  const today = isoDay(new Date());
+
+  let month = $state(today.slice(0, 7));
+  let days = $state({});
+  let name = $state('');
+  let zone = $state('C');
+  let brush = $state('remote');
+  let shared = $state(null); // { month, name, days } quand on ouvre un lien partagé
+  let schoolHolidays = $state([]);
+  let holidaysError = $state(false);
+  let copied = $state(false);
+  let loaded = false;
+  let painting = false;
+  const fetchedYears = new Set();
+
+  onMount(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+      days = saved.days ?? {};
+      name = saved.name ?? '';
+      zone = saved.zone ?? 'C';
+    } catch { /* stockage illisible : on repart de zéro */ }
+    readHash();
+    loaded = true;
+    window.addEventListener('hashchange', readHash);
+    window.addEventListener('pointerup', stopPainting);
+    return () => {
+      window.removeEventListener('hashchange', readHash);
+      window.removeEventListener('pointerup', stopPainting);
+    };
+  });
+
+  function readHash() {
+    const p = new URLSearchParams(location.hash.slice(1));
+    const m = p.get('m');
+    if (m && /^\d{4}-\d{2}$/.test(m)) {
+      shared = { month: m, name: p.get('n') ?? '', days: decodeMonth(m, p.get('d') ?? '') };
+      month = m;
+      if (p.get('z')) zone = p.get('z');
+    } else {
+      shared = null;
+    }
+  }
+
+  $effect(() => {
+    const data = { days, name, zone };
+    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  });
+
+  // Vacances scolaires par année scolaire (sept. → août), chargées au fil de la navigation.
+  $effect(() => {
+    const [y, m] = month.split('-').map(Number);
+    const start = m >= 9 ? y : y - 1;
+    if (fetchedYears.has(start)) return;
+    fetchedYears.add(start);
+    fetchSchoolHolidays(`${start}-09-01`, `${start + 1}-08-31`)
+      .then((list) => { schoolHolidays = [...schoolHolidays, ...list]; holidaysError = false; })
+      .catch(() => { fetchedYears.delete(start); holidaysError = true; });
+  });
+
+  const view = $derived(shared ?? { month, name, days });
+  const holidays = $derived(publicHolidays(Number(view.month.slice(0, 4))));
+  const stats = $derived(monthStats(view.month, view.days));
+  const monthLabel = $derived(
+    new Date(`${view.month}-01T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }),
+  );
+  const cells = $derived.by(() => {
+    const list = daysOfMonth(view.month);
+    const blanks = (list[0].getDay() + 6) % 7;
+    return [...Array(blanks).fill(null), ...list.map((d) => {
+      const key = isoDay(d);
+      const weekend = d.getDay() === 0 || d.getDay() === 6;
+      const school = zone ? schoolHolidays.find((h) => h.zone === zone && h.start <= key && key < h.end) : null;
+      return { d, key, weekend, holiday: holidays[key], school, workable: !weekend && !holidays[key], state: view.days[key] };
+    })];
+  });
+  const monthSchoolHolidays = $derived([...new Set(cells.filter((c) => c?.school).map((c) => c.school.name))]);
+
+  function shiftMonth(n) {
+    const [y, m] = month.split('-').map(Number);
+    month = isoDay(new Date(y, m - 1 + n, 1)).slice(0, 7);
+  }
+
+  function paint(cell) {
+    if (shared || !cell?.workable) return;
+    const next = { ...days };
+    if (brush === 'clear') delete next[cell.key];
+    else next[cell.key] = brush;
+    days = next;
+  }
+  function startPainting(cell, e) {
+    if (shared) return;
+    e.preventDefault();
+    painting = true;
+    paint(cell);
+  }
+  function stopPainting() { painting = false; }
+
+  function fillMonth() {
+    const next = { ...days };
+    for (const c of cells) if (c?.workable && !next[c.key] && brush !== 'clear') next[c.key] = brush;
+    days = next;
+  }
+  function clearMonth() {
+    if (!confirm(`Effacer toutes les saisies de ${monthLabel} ?`)) return;
+    days = Object.fromEntries(Object.entries(days).filter(([k]) => !k.startsWith(month)));
+  }
+
+  const shareUrl = $derived.by(() => {
+    if (typeof location === 'undefined') return '';
+    const p = new URLSearchParams({ m: month, d: encodeMonth(month, days) });
+    if (name) p.set('n', name);
+    if (zone) p.set('z', zone);
+    return `${location.origin}${location.pathname}#${p}`;
+  });
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
+    } catch {
+      prompt('Copiez ce lien :', shareUrl);
+    }
+  }
+
+  function leaveShared() { history.pushState(null, '', location.pathname); readHash(); }
+  function importShared() {
+    if (!confirm(`Remplacer vos saisies de ${monthLabel} par celles de ce lien ?`)) return;
+    const m = shared.month;
+    days = { ...Object.fromEntries(Object.entries(days).filter(([k]) => !k.startsWith(m))), ...shared.days };
+    if (shared.name) name = shared.name;
+    leaveShared();
+    month = m;
+  }
+
+</script>
+
+<svelte:head>
+  <title>Calendrier de présence · jours ouvrés &amp; vacances scolaires</title>
+  <meta name="description" content="Calendrier de présence partageable : jours ouvrés, jours fériés, vacances scolaires, télétravail, sur site et absences." />
+</svelte:head>
+
+<main class="cal">
+  <header class="top">
+    <h1>Calendrier de présence</h1>
+    {#if shared}
+      <p class="banner">
+        Vue partagée{#if shared.name}{' '}de <strong>{shared.name}</strong>{/if} (lecture seule).
+        <button onclick={importShared}>Importer dans mon calendrier</button>
+        <button class="link" onclick={leaveShared}>Mon calendrier</button>
+      </p>
+    {:else}
+      <p class="intro">Choisissez un état puis cliquez (ou glissez) sur les jours. Tout reste dans votre navigateur.</p>
+    {/if}
+  </header>
+
+  <div class="bar">
+    <div class="nav">
+      {#if !shared}<button aria-label="Mois précédent" onclick={() => shiftMonth(-1)}>‹</button>{/if}
+      <h2>{monthLabel}{#if view.name}<span class="who"> · {view.name}</span>{/if}</h2>
+      {#if !shared}
+        <button aria-label="Mois suivant" onclick={() => shiftMonth(1)}>›</button>
+        {#if month !== today.slice(0, 7)}<button class="link" onclick={() => (month = today.slice(0, 7))}>Aujourd'hui</button>{/if}
+      {/if}
+    </div>
+    <label class="zone">Vacances
+      <select bind:value={zone}>
+        <option value="A">zone A</option>
+        <option value="B">zone B</option>
+        <option value="C">zone C</option>
+        <option value="">masquées</option>
+      </select>
+    </label>
+  </div>
+
+  {#if !shared}
+    <div class="tools" role="radiogroup" aria-label="État à appliquer">
+      {#each Object.entries(STATES) as [key, s] (key)}
+        <button role="radio" aria-checked={brush === key} class="brush {key}" class:active={brush === key} onclick={() => (brush = key)}>
+          <span class="dot"></span>{s.label}
+        </button>
+      {/each}
+      <button role="radio" aria-checked={brush === 'clear'} class="brush clear" class:active={brush === 'clear'} onclick={() => (brush = 'clear')}>Effacer</button>
+      <span class="sep"></span>
+      <button class="link" onclick={fillMonth} disabled={brush === 'clear'}>Compléter le mois</button>
+      <button class="link" onclick={clearMonth}>Tout effacer</button>
+    </div>
+  {/if}
+
+  <div class="grid" class:readonly={shared} role="grid" aria-label={monthLabel}>
+    {#each WEEKDAYS as w, i (w)}<div class="wd" class:we={i > 4} role="columnheader">{w}</div>{/each}
+    {#each cells as c, i (c?.key ?? `blank${i}`)}
+      {#if c}
+        <button
+          class="day {c.state ?? ''}"
+          class:off-day={!c.workable}
+          class:today={c.key === today}
+          class:school={c.school}
+          role="gridcell"
+          data-day={c.key}
+          title={[c.holiday, c.school?.name, c.state && STATES[c.state].label].filter(Boolean).join(' · ') || undefined}
+          disabled={!c.workable && !shared}
+          onpointerdown={(e) => startPainting(c, e)}
+          onpointerenter={() => painting && paint(c)}
+          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), paint(c))}
+        >
+          <span class="num">{c.d.getDate()}</span>
+          {#if c.holiday}<span class="tag">{c.holiday}</span>
+          {:else if c.state}<span class="tag">{STATES[c.state].short}</span>{/if}
+        </button>
+      {:else}
+        <div class="blank"></div>
+      {/if}
+    {/each}
+  </div>
+
+  <ul class="legend">
+    {#each Object.entries(STATES) as [key, s] (key)}<li><span class="sw {key}"></span>{s.label}</li>{/each}
+    <li><span class="sw off-day"></span>Week-end / férié</li>
+    {#if zone}<li><span class="sw school"></span>Vacances zone {zone}{#if monthSchoolHolidays.length}{' '}({monthSchoolHolidays.join(', ')}){/if}</li>{/if}
+  </ul>
+  {#if holidaysError && zone}<p class="warn">Vacances scolaires indisponibles pour le moment (data.education.gouv.fr).</p>{/if}
+
+  <section class="stats" aria-label="Récapitulatif">
+    <div><strong>{stats.workable}</strong><span>jours ouvrés</span></div>
+    <div class="worked"><strong>{stats.worked}</strong><span>{stats.worked > 1 ? 'jours travaillés' : 'jour travaillé'}</span></div>
+    <div class="site"><strong>{stats.site}</strong><span>sur site</span></div>
+    <div class="remote"><strong>{stats.remote}</strong><span>télétravail</span></div>
+    <div class="off"><strong>{stats.off}</strong><span>{stats.off > 1 ? 'absences' : 'absence'}</span></div>
+  </section>
+  {#if stats.unset && stats.unset < stats.workable}<p class="note">{stats.unset > 1 ? `${stats.unset} jours ouvrés non renseignés, comptés` : '1 jour ouvré non renseigné, compté'} comme travaillé{stats.unset > 1 ? 's' : ''}.</p>{/if}
+
+  {#if !shared}
+    <section class="share">
+      <label>Nom affiché <input bind:value={name} placeholder="Prénom Nom" maxlength="60" /></label>
+      <button class="primary" onclick={copyLink}>{copied ? 'Lien copié ✓' : 'Copier le lien du mois'}</button>
+      <button onclick={() => window.print()}>Imprimer / PDF</button>
+    </section>
+  {/if}
+
+  <footer class="src">
+    Document indicatif, non contractuel. Jours fériés de métropole (Code du travail, art. L3133-1) ;
+    vacances scolaires : <a href="https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/" target="_blank" rel="noopener">calendrier scolaire du ministère de l'Éducation nationale</a>.
+  </footer>
+</main>
+
+<style>
+  .cal {
+    --site: #2f6fdb; --remote: #1f9d74; --off: #d9534f; --school: #f2b134;
+    --line: #e4e4e7; --muted: #71717a; --soft: #f6f6f7;
+    max-width: 52rem; margin: 0 auto; padding: 1rem;
+    font-family: system-ui, sans-serif; color: #27272a;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 0; text-transform: capitalize; min-width: 10ch; text-align: center; }
+  .who { text-transform: none; font-weight: 400; color: var(--muted); }
+  .intro, .note, .warn, .src { color: var(--muted); font-size: .875rem; }
+  .warn { color: #a15c00; }
+  .banner { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; background: #eef4ff; padding: .5rem .75rem; border-radius: .5rem; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: white; border-radius: .4rem; padding: .3rem .7rem; color: inherit; }
+  button:disabled { cursor: default; opacity: .5; }
+  button.link { border-color: transparent; background: none; text-decoration: underline; color: var(--muted); }
+  button.primary { background: #27272a; color: white; border-color: #27272a; }
+
+  .bar, .nav, .tools, .share { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .bar { justify-content: space-between; margin: 1rem 0 .75rem; }
+  .zone { font-size: .875rem; color: var(--muted); }
+  select, input { font: inherit; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: .4rem; }
+
+  .tools { margin-bottom: .75rem; }
+  .brush { display: inline-flex; align-items: center; gap: .4rem; }
+  .brush.active { border-color: #27272a; box-shadow: inset 0 0 0 1px #27272a; }
+  .dot { width: .7rem; height: .7rem; border-radius: 50%; }
+  .brush.site .dot, .sw.site { background: var(--site); }
+  .brush.remote .dot, .sw.remote { background: var(--remote); }
+  .brush.off .dot, .sw.off { background: var(--off); }
+  .sep { flex: 1; }
+
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; user-select: none; touch-action: none; }
+  .wd { font-size: .75rem; text-align: center; color: var(--muted); padding-bottom: .25rem; }
+  .wd.we { opacity: .6; }
+  .day {
+    position: relative; aspect-ratio: 1.25; padding: .35rem; border-radius: .5rem;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+    text-align: left; border: 1px solid var(--line); background: white; overflow: hidden;
+  }
+  .grid.readonly .day { cursor: default; }
+  .day:not(:disabled):hover { border-color: #a1a1aa; }
+  .day.off-day { background: var(--soft); color: #a1a1aa; opacity: 1; }
+  .day.school { box-shadow: inset 0 -4px 0 var(--school); }
+  .day.today .num { background: #27272a; color: white; border-radius: 1rem; padding: 0 .4rem; }
+  .num { font-weight: 600; font-size: .95rem; }
+  .tag { font-size: .7rem; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .day.site { background: var(--site); border-color: var(--site); color: white; }
+  .day.remote { background: var(--remote); border-color: var(--remote); color: white; }
+  .day.off { background: repeating-linear-gradient(-45deg, #fde8e7 0 6px, #fbd5d3 6px 12px); border-color: #f3b3b0; color: #9b2c28; }
+
+  .legend { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: 0; margin: .75rem 0; font-size: .8rem; color: var(--muted); }
+  .legend li { margin: 0; display: flex; align-items: center; gap: .35rem; }
+  .sw { width: .9rem; height: .9rem; border-radius: .2rem; display: inline-block; }
+  .sw.off-day { background: var(--soft); border: 1px solid var(--line); }
+  .sw.school { height: .3rem; background: var(--school); }
+
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin-top: 1rem; }
+  .stats div { border: 1px solid var(--line); border-radius: .5rem; padding: .6rem; text-align: center; }
+  .stats strong { display: block; font-size: 1.6rem; }
+  .stats span { font-size: .75rem; color: var(--muted); }
+  .stats .worked strong { color: #27272a; }
+  .stats .site strong { color: var(--site); }
+  .stats .remote strong { color: var(--remote); }
+  .stats .off strong { color: var(--off); }
+  .share { margin: 1.25rem 0; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .share label { font-size: .875rem; color: var(--muted); flex: 1; }
+  .src { margin-top: 1.5rem; }
+
+  @media (max-width: 36rem) {
+    .day { aspect-ratio: 1; padding: .2rem; }
+    .tag { display: none; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media print {
+    .tools, .share, .banner button, .nav button, .intro, .zone select { display: none; }
+    .cal { max-width: none; }
+    .day, .sw, .stats div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
