@@ -165,7 +165,7 @@
   function importShared() {
     if (!confirm(`Remplacer vos saisies de ${monthLabel} par celles de ce lien ?`)) return;
     const m = shared.month;
-    days = { ...Object.fromEntries(Object.entries(days).filter(([k]) => !k.startsWith(m))), ...shared.days };
+    days = { ...Object.fromEntries(Object.entries(days).filter(([k]) => !k.startsWith(m))), ...view.days };
     if (shared.name) name = shared.name;
     leaveShared();
     month = m;
