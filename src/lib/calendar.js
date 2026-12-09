@@ -86,6 +86,28 @@ export const STATES = {
 };
 const BY_CODE = Object.fromEntries(Object.entries(STATES).map(([k, v]) => [v.code, k]));
 
+/**
+ * Une journée vaut 'site' (journée entière) ou 'matin/après-midi' pour deux demi-journées
+ * ('site/off', 'remote/' : matin en télétravail, après-midi non renseigné).
+ * halves() renvoie [matin, après-midi] (undefined = non renseigné), joinHalves() fait l'inverse.
+ */
+export const halves = (value) => {
+  if (!value) return [undefined, undefined];
+  const [am, pm = am] = value.split('/');
+  return [am || undefined, pm || undefined];
+};
+export const joinHalves = (am, pm) => (am === pm ? am : !am && !pm ? undefined : `${am ?? ''}/${pm ?? ''}`);
+
+/** Applique `state` (ou undefined pour effacer) à la journée, au matin ('am') ou à l'après-midi ('pm'). */
+export function applyState(value, state, part = 'day') {
+  const [am, pm] = halves(value);
+  if (part === 'am') return joinHalves(state, pm);
+  if (part === 'pm') return joinHalves(am, state);
+  return state;
+}
+
+const workableDay = (d, holidays) => d.getDay() !== 0 && d.getDay() !== 6 && !holidays[isoDay(d)];
+
 /** Jours du mois `month` ('YYYY-MM'). */
 export function daysOfMonth(month) {
   const [y, m] = month.split('-').map(Number);
@@ -93,33 +115,36 @@ export function daysOfMonth(month) {
   return Array.from({ length: n }, (_, i) => new Date(y, m - 1, i + 1));
 }
 
-/** Encode les états d'un mois en une lettre par jour ('.' = non renseigné). */
+/** Encode les états d'un mois : une lettre par jour ('.' = non renseigné), « (xy) » pour deux demi-journées différentes. */
 export const encodeMonth = (month, days) =>
-  daysOfMonth(month).map((d) => STATES[days[isoDay(d)]]?.code ?? '.').join('').replace(/\.+$/, '');
+  daysOfMonth(month)
+    .map((d) => {
+      const [am, pm] = halves(days[isoDay(d)]).map((h) => STATES[h]?.code ?? '.');
+      return am === pm ? am : `(${am}${pm})`;
+    })
+    .join('')
+    .replace(/\.+$/, '');
 
 /** Inverse de encodeMonth ; `holidays` : jours fériés { 'YYYY-MM-DD': nom }. */
 export function decodeMonth(month, encoded = '', holidays = {}) {
+  const tokens = encoded.match(/\([^()]{2}\)|[^()]/g) ?? [];
   const days = {};
   daysOfMonth(month).forEach((d, i) => {
-    const state = BY_CODE[encoded[i]];
-    const workable = d.getDay() !== 0 && d.getDay() !== 6 && !holidays[isoDay(d)];
-    if (state && workable) days[isoDay(d)] = state;
+    const t = tokens[i] ?? '';
+    const [am, pm] = t.length === 4 ? [BY_CODE[t[1]], BY_CODE[t[2]]] : [BY_CODE[t], BY_CODE[t]];
+    const value = joinHalves(am, pm);
+    if (value && workableDay(d, holidays)) days[isoDay(d)] = value;
   });
   return days;
 }
 
-/** Statistiques du mois : jours ouvrés, absences, présence sur site / en télétravail. */
+/** Statistiques du mois, en jours (une demi-journée compte 0,5) : jours ouvrés, absences, sur site, télétravail. */
 export function monthStats(month, days, holidays = {}) {
   const stats = { workable: 0, off: 0, site: 0, remote: 0, unset: 0, worked: 0 };
   for (const d of daysOfMonth(month)) {
-    const key = isoDay(d);
-    if (d.getDay() === 0 || d.getDay() === 6 || holidays[key]) continue;
+    if (!workableDay(d, holidays)) continue;
     stats.workable++;
-    const s = days[key];
-    if (s === 'off') stats.off++;
-    else if (s === 'site') stats.site++;
-    else if (s === 'remote') stats.remote++;
-    else stats.unset++;
+    for (const h of halves(days[isoDay(d)])) stats[h ?? 'unset'] += 0.5;
   }
   stats.worked = stats.workable - stats.off;
   return stats;

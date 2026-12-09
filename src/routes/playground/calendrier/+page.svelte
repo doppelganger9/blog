@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import {
     STATES, isoDay, daysOfMonth, fetchPublicHolidays, fetchSchoolHolidays, DEPARTMENTS, departmentByCode,
+    halves, applyState,
     encodeMonth, decodeMonth, monthStats,
   } from '#lib/calendar.js';
 
@@ -15,6 +16,7 @@
   let dept = $state('75');
   let showSchool = $state(true);
   let brush = $state('remote');
+  let part = $state('day'); // 'day', 'am' (matin) ou 'pm' (après-midi)
   let shared = $state(null); // { month, name, encoded } quand on ouvre un lien partagé
   // Caches des API : jours fériés par « zone/année », vacances par « zone/année scolaire » (null = en échec).
   let publicCache = $state({});
@@ -96,10 +98,13 @@
       const key = isoDay(d);
       const weekend = d.getDay() === 0 || d.getDay() === 6;
       const school = schoolHolidays.find((h) => h.start <= key && key < h.end);
-      return { d, key, weekend, holiday: holidays[key], school, workable: !weekend && !holidays[key], state: view.days[key] };
+      const [am, pm] = halves(view.days[key]);
+      return { d, key, weekend, holiday: holidays[key], school, workable: !weekend && !holidays[key], am, pm };
     })];
   });
   const monthSchoolHolidays = $derived([...new Set(cells.filter((c) => c?.school).map((c) => c.school.name))]);
+
+  const fmt = (n) => n.toLocaleString('fr-FR');
 
   function shiftMonth(n) {
     const [y, m] = month.split('-').map(Number);
@@ -109,8 +114,9 @@
   function paint(cell) {
     if (shared || !cell?.workable) return;
     const next = { ...days };
-    if (brush === 'clear') delete next[cell.key];
-    else next[cell.key] = brush;
+    const value = applyState(next[cell.key], brush === 'clear' ? undefined : brush, part);
+    if (value) next[cell.key] = value;
+    else delete next[cell.key];
     days = next;
   }
   function startPainting(cell, e) {
@@ -123,7 +129,14 @@
 
   function fillMonth() {
     const next = { ...days };
-    for (const c of cells) if (c?.workable && !next[c.key] && brush !== 'clear') next[c.key] = brush;
+    if (brush === 'clear') return;
+    for (const c of cells) {
+      if (!c?.workable) continue;
+      const am = part === 'pm' ? c.am : (c.am ?? brush);
+      const pm = part === 'am' ? c.pm : (c.pm ?? brush);
+      const value = applyState(applyState(undefined, am, 'am'), pm, 'pm');
+      if (value) next[c.key] = value;
+    }
     days = next;
   }
   function clearMonth() {
@@ -175,7 +188,7 @@
         <button class="link" onclick={leaveShared}>Mon calendrier</button>
       </p>
     {:else}
-      <p class="intro">Choisissez un état puis cliquez (ou glissez) sur les jours. Tout reste dans votre navigateur.</p>
+      <p class="intro">Choisissez un état (journée, matin ou après-midi) puis cliquez (ou glissez) sur les jours. Tout reste dans votre navigateur.</p>
     {/if}
   </header>
 
@@ -206,6 +219,11 @@
         </button>
       {/each}
       <button role="radio" aria-checked={brush === 'clear'} class="brush clear" class:active={brush === 'clear'} onclick={() => (brush = 'clear')}>Effacer</button>
+      <span class="parts" role="radiogroup" aria-label="Période">
+        {#each [['day', 'Journée'], ['am', 'Matin'], ['pm', 'Après-midi']] as [key, label] (key)}
+          <button role="radio" aria-checked={part === key} class:active={part === key} onclick={() => (part = key)}>{label}</button>
+        {/each}
+      </span>
       <span class="sep"></span>
       <button class="link" onclick={fillMonth} disabled={brush === 'clear'}>Compléter le mois</button>
       <button class="link" onclick={clearMonth}>Tout effacer</button>
@@ -217,21 +235,23 @@
     {#each cells as c, i (c?.key ?? `blank${i}`)}
       {#if c}
         <button
-          class="day {c.state ?? ''}"
+          class="day {c.am === c.pm ? (c.am ?? '') : 'split'}"
           class:off-day={!c.workable}
           class:today={c.key === today}
           class:school={c.school}
           role="gridcell"
           data-day={c.key}
-          title={[c.holiday, c.school?.name, c.state && STATES[c.state].label].filter(Boolean).join(' · ') || undefined}
+          title={[c.holiday, c.school?.name, c.am === c.pm ? c.am && STATES[c.am].label : `matin : ${STATES[c.am]?.label ?? '—'}, après-midi : ${STATES[c.pm]?.label ?? '—'}`].filter(Boolean).join(' · ') || undefined}
           disabled={!c.workable && !shared}
           onpointerdown={(e) => startPainting(c, e)}
           onpointerenter={() => painting && paint(c)}
           onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), paint(c))}
         >
+          {#if c.am !== c.pm}<span class="half am {c.am ?? ''}"></span><span class="half pm {c.pm ?? ''}"></span>{/if}
           <span class="num">{c.d.getDate()}</span>
           {#if c.holiday}<span class="tag">{c.holiday}</span>
-          {:else if c.state}<span class="tag">{STATES[c.state].short}</span>{/if}
+          {:else if c.am === c.pm && c.am}<span class="tag">{STATES[c.am].short}</span>
+          {:else if c.am !== c.pm}<span class="tag">{STATES[c.am]?.short ?? '—'} / {STATES[c.pm]?.short ?? '—'}</span>{/if}
         </button>
       {:else}
         <div class="blank"></div>
@@ -241,6 +261,7 @@
 
   <ul class="legend">
     {#each Object.entries(STATES) as [key, s] (key)}<li><span class="sw {key}"></span>{s.label}</li>{/each}
+    <li><span class="sw half-sw"></span>Demi-journées (matin / après-midi)</li>
     <li><span class="sw off-day"></span>Week-end / férié</li>
     {#if showSchool}<li><span class="sw school"></span>Vacances {department.schoolZone.replace('Zone ', 'zone ')}{#if monthSchoolHolidays.length}{' '}({monthSchoolHolidays.join(', ')}){/if}</li>{/if}
   </ul>
@@ -248,13 +269,13 @@
   {#if schoolError}<p class="warn">Vacances scolaires indisponibles pour le moment (data.education.gouv.fr).</p>{/if}
 
   <section class="stats" aria-label="Récapitulatif">
-    <div><strong>{stats.workable}</strong><span>jours ouvrés</span></div>
-    <div class="worked"><strong>{stats.worked}</strong><span>{stats.worked > 1 ? 'jours travaillés' : 'jour travaillé'}</span></div>
-    <div class="site"><strong>{stats.site}</strong><span>sur site</span></div>
-    <div class="remote"><strong>{stats.remote}</strong><span>télétravail</span></div>
-    <div class="off"><strong>{stats.off}</strong><span>{stats.off > 1 ? 'absences' : 'absence'}</span></div>
+    <div><strong>{fmt(stats.workable)}</strong><span>jours ouvrés</span></div>
+    <div class="worked"><strong>{fmt(stats.worked)}</strong><span>{stats.worked > 1 ? 'jours travaillés' : 'jour travaillé'}</span></div>
+    <div class="site"><strong>{fmt(stats.site)}</strong><span>sur site</span></div>
+    <div class="remote"><strong>{fmt(stats.remote)}</strong><span>télétravail</span></div>
+    <div class="off"><strong>{fmt(stats.off)}</strong><span>{stats.off > 1 ? 'absences' : 'absence'}</span></div>
   </section>
-  {#if stats.unset && stats.unset < stats.workable}<p class="note">{stats.unset > 1 ? `${stats.unset} jours ouvrés non renseignés, comptés` : '1 jour ouvré non renseigné, compté'} comme travaillé{stats.unset > 1 ? 's' : ''}.</p>{/if}
+  {#if stats.unset && stats.unset < stats.workable}<p class="note">{stats.unset > 1 ? `${fmt(stats.unset)} jours ouvrés non renseignés, comptés` : `${fmt(stats.unset)} jour ouvré non renseigné, compté`} comme travaillé{stats.unset > 1 ? 's' : ''}.</p>{/if}
 
   {#if !shared}
     <section class="share">
@@ -321,12 +342,26 @@
   .tag { font-size: .7rem; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .day.site { background: var(--site); border-color: var(--site); color: white; }
   .day.remote { background: var(--remote); border-color: var(--remote); color: white; }
+  .day.split { color: #27272a; }
+  .day.split .num, .day.split .tag { position: relative; }
+  .half { position: absolute; inset: 0; }
+  .half.am { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .half.pm { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+  .half.site { background: #cddcf8; }
+  .half.remote { background: #c8eadc; }
+  .half.off { background: repeating-linear-gradient(-45deg, #fde8e7 0 6px, #fbd5d3 6px 12px); }
+  .parts { display: inline-flex; margin-left: .5rem; }
+  .parts button { border-radius: 0; margin-left: -1px; }
+  .parts button:first-child { border-radius: .4rem 0 0 .4rem; }
+  .parts button:last-child { border-radius: 0 .4rem .4rem 0; }
+  .parts button.active { background: #27272a; color: white; border-color: #27272a; position: relative; }
   .day.off { background: repeating-linear-gradient(-45deg, #fde8e7 0 6px, #fbd5d3 6px 12px); border-color: #f3b3b0; color: #9b2c28; }
 
   .legend { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: 0; margin: .75rem 0; font-size: .8rem; color: var(--muted); }
   .legend li { margin: 0; display: flex; align-items: center; gap: .35rem; }
   .sw { width: .9rem; height: .9rem; border-radius: .2rem; display: inline-block; }
   .sw.off-day { background: var(--soft); border: 1px solid var(--line); }
+  .sw.half-sw { background: linear-gradient(135deg, #cddcf8 50%, #c8eadc 50%); }
   .sw.school { height: .3rem; background: var(--school); }
 
   .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin-top: 1rem; }

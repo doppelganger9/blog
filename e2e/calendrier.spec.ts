@@ -28,6 +28,8 @@ test.describe('The presence calendar playground', () => {
       });
     });
     await visit(page, '/playground/calendrier');
+    // Les jours fériés ne s'affichent qu'une fois la page hydratée (et le localStorage lu).
+    await expect(page.locator('[data-day="2026-12-25"]')).toContainText('Jour de Noël');
   });
 
   test('shows the working days, public holidays and school holidays of the month', async ({ page }) => {
@@ -71,5 +73,24 @@ test.describe('The presence calendar playground', () => {
     await expect(page.locator('.banner')).toContainText('Ada');
     await expect(page.locator('[data-day="2026-12-02"]')).toHaveClass(/site/);
     await expect(page.locator('.tools')).toHaveCount(0);
+  });
+
+  test('counts half days and shares them by link', async ({ page }) => {
+    await page.getByRole('radio', { name: 'Matin' }).click();
+    await page.getByRole('radio', { name: 'Absent' }).click();
+    await page.locator('[data-day="2026-12-01"]').click();
+    await page.getByRole('radio', { name: 'Après-midi' }).click();
+    await page.getByRole('radio', { name: 'Sur site' }).click();
+    await page.locator('[data-day="2026-12-01"]').click();
+    await expect(page.locator('[data-day="2026-12-01"]')).toHaveClass(/split/);
+    await expect(page.locator('[data-day="2026-12-01"]')).toContainText('Abs. / Site');
+    await expect(page.locator('.stats .off')).toContainText('0,5');
+    await expect(page.locator('.stats .worked')).toContainText('21,5');
+
+    await page.goto('/playground/calendrier#m=2026-12&d=(.a)t(st)&z=75');
+    await expect(page.locator('[data-day="2026-12-01"]')).toContainText('— / Abs.');
+    await expect(page.locator('[data-day="2026-12-02"]')).toHaveClass(/remote/);
+    await expect(page.locator('.stats .site')).toContainText('0,5');
+    await expect(page.locator('.stats .remote')).toContainText('1,5');
   });
 });
