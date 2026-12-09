@@ -1,5 +1,6 @@
 import { test, expect, visit, mockNetwork } from './fixtures';
 
+const HOLIDAYS_API = 'https://calendrier.api.gouv.fr/jours-feries/**';
 const API = 'https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records**';
 
 test.describe('The presence calendar playground', () => {
@@ -16,17 +17,42 @@ test.describe('The presence calendar playground', () => {
         },
       }),
     );
+    await page.route(HOLIDAYS_API, (route) => {
+      const zone = new URL(route.request().url()).pathname.split('/')[2];
+      route.fulfill({
+        json: {
+          '2026-11-11': '11 novembre',
+          '2026-12-25': 'Jour de Noël',
+          ...(zone === 'alsace-moselle' ? { '2026-12-26': 'Deuxième jour de Noël' } : {}),
+        },
+      });
+    });
     await visit(page, '/playground/calendrier');
   });
 
   test('shows the working days, public holidays and school holidays of the month', async ({ page }) => {
     await expect(page.locator('h2')).toContainText('décembre 2026');
-    await expect(page.locator('[data-day="2026-12-25"]')).toContainText('Noël');
+    await expect(page.locator('[data-day="2026-12-25"]')).toContainText('Jour de Noël');
     await expect(page.locator('[data-day="2026-12-25"]')).toBeDisabled();
     await expect(page.locator('.stats div').first()).toContainText('22');
     await expect(page.locator('[data-day="2026-12-21"]')).toHaveClass(/school/);
     await expect(page.locator('[data-day="2026-12-18"]')).not.toHaveClass(/school/);
     await expect(page.locator('.legend')).toContainText('Vacances de Noël');
+  });
+
+  test('takes the public holidays of the chosen department', async ({ page }) => {
+    await page.locator('.place select').selectOption('67');
+    await expect(page.locator('.place')).toContainText('Vacances zone B');
+    await expect(page.locator('[data-day="2026-12-25"]')).toContainText('Jour de Noël');
+    await expect(page.locator('[data-day="2026-12-26"]')).toContainText('Deuxième jour de Noël');
+    await expect(page.locator('.src')).toContainText('Alsace-Moselle');
+  });
+
+  test('warns when the public holidays API fails', async ({ page }) => {
+    await page.unroute(HOLIDAYS_API);
+    await page.route(HOLIDAYS_API, (route) => route.fulfill({ status: 500 }));
+    await page.locator('.place select').selectOption('971');
+    await expect(page.locator('.warn')).toContainText('Jours fériés indisponibles');
   });
 
   test('marks days, keeps them in localStorage and shares them by link', async ({ page }) => {
@@ -41,7 +67,7 @@ test.describe('The presence calendar playground', () => {
     await expect(page.locator('[data-day="2026-12-01"]')).toHaveClass(/off/);
 
     await page.locator('.share input').fill('Ada');
-    await page.goto('/playground/calendrier#m=2026-12&d=as&n=Ada&z=C');
+    await page.goto('/playground/calendrier#m=2026-12&d=as&n=Ada&z=75');
     await expect(page.locator('.banner')).toContainText('Ada');
     await expect(page.locator('[data-day="2026-12-02"]')).toHaveClass(/site/);
     await expect(page.locator('.tools')).toHaveCount(0);

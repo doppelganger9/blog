@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import {
-    STATES, isoDay, daysOfMonth, publicHolidays, fetchSchoolHolidays,
+    STATES, isoDay, daysOfMonth, fetchPublicHolidays, fetchSchoolHolidays, DEPARTMENTS, departmentByCode,
     encodeMonth, decodeMonth, monthStats,
   } from '#lib/calendar.js';
 
@@ -12,22 +12,24 @@
   let month = $state(today.slice(0, 7));
   let days = $state({});
   let name = $state('');
-  let zone = $state('C');
+  let dept = $state('75');
+  let showSchool = $state(true);
   let brush = $state('remote');
-  let shared = $state(null); // { month, name, days } quand on ouvre un lien partagé
-  let schoolHolidays = $state([]);
-  let holidaysError = $state(false);
+  let shared = $state(null); // { month, name, encoded } quand on ouvre un lien partagé
+  // Caches des API : jours fériés par « zone/année », vacances par « zone/année scolaire » (null = en échec).
+  let publicCache = $state({});
+  let schoolCache = $state({});
   let copied = $state(false);
   let loaded = false;
   let painting = false;
-  const fetchedYears = new Set();
 
   onMount(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
       days = saved.days ?? {};
       name = saved.name ?? '';
-      zone = saved.zone ?? 'C';
+      dept = saved.dept ?? '75';
+      showSchool = saved.showSchool ?? true;
     } catch { /* stockage illisible : on repart de zéro */ }
     readHash();
     loaded = true;
@@ -43,33 +45,47 @@
     const p = new URLSearchParams(location.hash.slice(1));
     const m = p.get('m');
     if (m && /^\d{4}-\d{2}$/.test(m)) {
-      shared = { month: m, name: p.get('n') ?? '', days: decodeMonth(m, p.get('d') ?? '') };
+      shared = { month: m, name: p.get('n') ?? '', encoded: p.get('d') ?? '' };
       month = m;
-      if (p.get('z')) zone = p.get('z');
+      if (p.get('z')) dept = departmentByCode(p.get('z')).code;
     } else {
       shared = null;
     }
   }
 
   $effect(() => {
-    const data = { days, name, zone };
+    const data = { days, name, dept, showSchool };
     if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   });
 
-  // Vacances scolaires par année scolaire (sept. → août), chargées au fil de la navigation.
+  const department = $derived(departmentByCode(dept));
+
+  function load(cache, key, fetcher) {
+    if (key in cache) return;
+    cache[key] = undefined; // en cours
+    fetcher().then((v) => (cache[key] = v)).catch(() => (cache[key] = null));
+  }
+
+  // Jours fériés de l'année affichée et vacances de l'année scolaire (sept. → août), chargés au fil de la navigation.
   $effect(() => {
     const [y, m] = month.split('-').map(Number);
+    const { holidayZone, schoolZone } = department;
+    load(publicCache, `${holidayZone}/${y}`, () => fetchPublicHolidays(holidayZone, y));
     const start = m >= 9 ? y : y - 1;
-    if (fetchedYears.has(start)) return;
-    fetchedYears.add(start);
-    fetchSchoolHolidays(`${start}-09-01`, `${start + 1}-08-31`)
-      .then((list) => { schoolHolidays = [...schoolHolidays, ...list]; holidaysError = false; })
-      .catch(() => { fetchedYears.delete(start); holidaysError = true; });
+    if (showSchool) load(schoolCache, `${schoolZone}/${start}`, () => fetchSchoolHolidays(schoolZone, `${start}-09-01`, `${start + 1}-08-31`));
   });
 
-  const view = $derived(shared ?? { month, name, days });
-  const holidays = $derived(publicHolidays(Number(view.month.slice(0, 4))));
-  const stats = $derived(monthStats(view.month, view.days));
+  const publicKey = $derived(`${department.holidayZone}/${month.slice(0, 4)}`);
+  const holidays = $derived(publicCache[publicKey] ?? {});
+  const publicError = $derived(publicCache[publicKey] === null);
+  const schoolKey = $derived.by(() => {
+    const [y, m] = month.split('-').map(Number);
+    return `${department.schoolZone}/${m >= 9 ? y : y - 1}`;
+  });
+  const schoolHolidays = $derived(showSchool ? (schoolCache[schoolKey] ?? []) : []);
+  const schoolError = $derived(showSchool && schoolCache[schoolKey] === null);
+  const view = $derived(shared ? { ...shared, days: decodeMonth(shared.month, shared.encoded, holidays) } : { month, name, days });
+  const stats = $derived(monthStats(view.month, view.days, holidays));
   const monthLabel = $derived(
     new Date(`${view.month}-01T12:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }),
   );
@@ -79,7 +95,7 @@
     return [...Array(blanks).fill(null), ...list.map((d) => {
       const key = isoDay(d);
       const weekend = d.getDay() === 0 || d.getDay() === 6;
-      const school = zone ? schoolHolidays.find((h) => h.zone === zone && h.start <= key && key < h.end) : null;
+      const school = schoolHolidays.find((h) => h.start <= key && key < h.end);
       return { d, key, weekend, holiday: holidays[key], school, workable: !weekend && !holidays[key], state: view.days[key] };
     })];
   });
@@ -119,7 +135,7 @@
     if (typeof location === 'undefined') return '';
     const p = new URLSearchParams({ m: month, d: encodeMonth(month, days) });
     if (name) p.set('n', name);
-    if (zone) p.set('z', zone);
+    p.set('z', dept);
     return `${location.origin}${location.pathname}#${p}`;
   });
   async function copyLink() {
@@ -172,14 +188,14 @@
         {#if month !== today.slice(0, 7)}<button class="link" onclick={() => (month = today.slice(0, 7))}>Aujourd'hui</button>{/if}
       {/if}
     </div>
-    <label class="zone">Vacances
-      <select bind:value={zone}>
-        <option value="A">zone A</option>
-        <option value="B">zone B</option>
-        <option value="C">zone C</option>
-        <option value="">masquées</option>
-      </select>
-    </label>
+    <div class="place">
+      <label class="zone">Département
+        <select bind:value={dept} disabled={!!shared}>
+          {#each DEPARTMENTS as d (d.code)}<option value={d.code}>{d.code} · {d.name}</option>{/each}
+        </select>
+      </label>
+      <label class="zone"><input type="checkbox" bind:checked={showSchool} /> Vacances {department.schoolZone.replace('Zone ', 'zone ')}</label>
+    </div>
   </div>
 
   {#if !shared}
@@ -226,9 +242,10 @@
   <ul class="legend">
     {#each Object.entries(STATES) as [key, s] (key)}<li><span class="sw {key}"></span>{s.label}</li>{/each}
     <li><span class="sw off-day"></span>Week-end / férié</li>
-    {#if zone}<li><span class="sw school"></span>Vacances zone {zone}{#if monthSchoolHolidays.length}{' '}({monthSchoolHolidays.join(', ')}){/if}</li>{/if}
+    {#if showSchool}<li><span class="sw school"></span>Vacances {department.schoolZone.replace('Zone ', 'zone ')}{#if monthSchoolHolidays.length}{' '}({monthSchoolHolidays.join(', ')}){/if}</li>{/if}
   </ul>
-  {#if holidaysError && zone}<p class="warn">Vacances scolaires indisponibles pour le moment (data.education.gouv.fr).</p>{/if}
+  {#if publicError}<p class="warn">Jours fériés indisponibles pour le moment (calendrier.api.gouv.fr) : les jours ouvrés incluent les fériés.</p>{/if}
+  {#if schoolError}<p class="warn">Vacances scolaires indisponibles pour le moment (data.education.gouv.fr).</p>{/if}
 
   <section class="stats" aria-label="Récapitulatif">
     <div><strong>{stats.workable}</strong><span>jours ouvrés</span></div>
@@ -248,7 +265,8 @@
   {/if}
 
   <footer class="src">
-    Document indicatif, non contractuel. Jours fériés de métropole (Code du travail, art. L3133-1) ;
+    Document indicatif, non contractuel. Jours fériés ({department.holidayZone === 'alsace-moselle' ? 'Alsace-Moselle' : department.holidayZone === 'metropole' ? 'métropole' : department.name}) :
+    <a href="https://www.data.gouv.fr/fr/datasets/jours-feries-en-france/" target="_blank" rel="noopener">API jours fériés d'Etalab</a> ;
     vacances scolaires : <a href="https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/" target="_blank" rel="noopener">calendrier scolaire du ministère de l'Éducation nationale</a>.
   </footer>
 </main>
@@ -273,6 +291,7 @@
 
   .bar, .nav, .tools, .share { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
   .bar { justify-content: space-between; margin: 1rem 0 .75rem; }
+  .place { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
   .zone { font-size: .875rem; color: var(--muted); }
   select, input { font: inherit; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: .4rem; }
 
@@ -328,7 +347,7 @@
     .stats { grid-template-columns: repeat(3, 1fr); }
   }
   @media print {
-    .tools, .share, .banner button, .nav button, .intro, .zone select { display: none; }
+    .tools, .share, .banner button, .nav button, .intro, .zone input, .place select { display: none; }
     .cal { max-width: none; }
     .day, .sw, .stats div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
