@@ -195,7 +195,7 @@
   <div class="bar">
     <div class="nav">
       {#if !shared}<button aria-label="Mois précédent" onclick={() => shiftMonth(-1)}>‹</button>{/if}
-      <h2>{monthLabel}{#if view.name}<span class="who"> · {view.name}</span>{/if}</h2>
+      <h2>{monthLabel}{#if view.name}<span class="who"><span class="dot-sep">{' · '}</span>{view.name}</span>{/if}</h2>
       {#if !shared}
         <button aria-label="Mois suivant" onclick={() => shiftMonth(1)}>›</button>
         {#if month !== today.slice(0, 7)}<button class="link" onclick={() => (month = today.slice(0, 7))}>Aujourd'hui</button>{/if}
@@ -212,21 +212,25 @@
   </div>
 
   {#if !shared}
-    <div class="tools" role="radiogroup" aria-label="État à appliquer">
+    <div class="tools">
+      <span class="brushes" role="radiogroup" aria-label="État à appliquer">
       {#each Object.entries(STATES) as [key, s] (key)}
         <button role="radio" aria-checked={brush === key} class="brush {key}" class:active={brush === key} onclick={() => (brush = key)}>
           <span class="dot"></span>{s.label}
         </button>
       {/each}
       <button role="radio" aria-checked={brush === 'clear'} class="brush clear" class:active={brush === 'clear'} onclick={() => (brush = 'clear')}>Effacer</button>
+      </span>
       <span class="parts" role="radiogroup" aria-label="Période">
         {#each [['day', 'Journée'], ['am', 'Matin'], ['pm', 'Après-midi']] as [key, label] (key)}
           <button role="radio" aria-checked={part === key} class:active={part === key} onclick={() => (part = key)}>{label}</button>
         {/each}
       </span>
       <span class="sep"></span>
+      <span class="actions">
       <button class="link" onclick={fillMonth} disabled={brush === 'clear'}>Compléter le mois</button>
       <button class="link" onclick={clearMonth}>Tout effacer</button>
+      </span>
     </div>
   {/if}
 
@@ -317,6 +321,7 @@
   select, input { font: inherit; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: .4rem; }
 
   .tools { margin-bottom: .75rem; }
+  .brushes, .actions { display: contents; }
   .brush { display: inline-flex; align-items: center; gap: .4rem; }
   .brush.active { border-color: #27272a; box-shadow: inset 0 0 0 1px #27272a; }
   .dot { width: .7rem; height: .7rem; border-radius: 50%; }
@@ -377,9 +382,42 @@
   .src { margin-top: 1.5rem; }
 
   @media (max-width: 36rem) {
-    .day { aspect-ratio: 1; padding: .2rem; }
+    .cal { padding: .25rem 0; }
+    h1 { font-size: 1.3rem; }
+    .intro { margin: 0; }
+    .bar { margin: .75rem 0 .5rem; gap: .5rem; }
+    .nav { width: 100%; flex-wrap: nowrap; }
+    .nav h2 { flex: 1; min-width: 0; font-size: 1.1rem; line-height: 1.2; }
+    .nav button:not(.link) { padding: .4rem .8rem; }
+    .nav .link { display: none; }
+    .who { display: block; font-size: .85rem; }
+    .dot-sep { display: none; }
+    .place { width: 100%; gap: .5rem; }
+    .place label:first-child { flex: 1; display: flex; align-items: center; gap: .4rem; }
+    .place select { flex: 1; min-width: 0; }
+    .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+    .brushes { display: contents; }
+    .brush { justify-content: center; padding: .4rem .2rem; font-size: .8rem; gap: .25rem; }
+    .brush .dot { width: .55rem; height: .55rem; }
+    .parts { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .parts button { font-size: .85rem; padding: .4rem 0; }
+    .sep { display: none; }
+    .actions { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+    .actions .link { padding: .2rem 0; font-size: .85rem; }
+    .grid { gap: 3px; }
+    .day { aspect-ratio: 1; padding: .2rem .25rem; border-radius: .4rem; }
+    .num { font-size: .85rem; }
     .tag { display: none; }
-    .stats { grid-template-columns: repeat(3, 1fr); }
+    .legend { gap: .25rem .75rem; font-size: .75rem; margin: .5rem 0; }
+    .stats { grid-template-columns: repeat(5, 1fr); gap: .25rem; }
+    .stats div { padding: .4rem .1rem; }
+    .stats strong { font-size: 1.15rem; }
+    .stats span { font-size: .62rem; display: block; line-height: 1.2; }
+    .note { font-size: .78rem; }
+    .share { display: grid; grid-template-columns: 1fr 1fr; }
+    .share label { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .25rem; }
+    .share button { white-space: nowrap; font-size: .85rem; padding: .5rem .25rem; }
+    .src { font-size: .78rem; }
   }
   @media print {
     .tools, .share, .banner button, .nav button, .intro, .zone input, .place select { display: none; }
