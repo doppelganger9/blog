@@ -46,10 +46,6 @@
   });
 </script>
 
-<svelte:head>
-  <title>Speech Synthesis</title>
-</svelte:head>
-
 <h1>🤖 Web Speech Synthesis</h1>
 <p>The current <code>navigator.lang</code> is <code>{lang}</code></p>
 {#if langs}

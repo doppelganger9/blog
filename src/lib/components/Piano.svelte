@@ -38,7 +38,7 @@
 		<button
 			class="key {type}"
 			class:highlighted={isKeyHighlighted(note)}
-			onclick={() => {audioEngine.playNote(note, 0.2); console.log(`Clicked on ${note}`);}}
+			onclick={() => audioEngine.playNote(note, 0.2)}
 			aria-roledescription="piano key"
 			aria-label={notation === 'solfege' ? toSolfege(note) : note}
 		>

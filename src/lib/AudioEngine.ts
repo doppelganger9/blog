@@ -47,7 +47,6 @@ export const audioEngine = {
 		initAudio();
 		// Si la note n'a pas d'octave (dernier caractère n'est pas un chiffre), on ajoute "4"
 		const noteWithOctave = /\d$/.test(note) ? note : `${note}4`;
-		console.log('Playing note:', noteWithOctave, at);
 		playNote(noteWithOctave, duration, at ?? audioContext.currentTime);
 	},
 
@@ -62,7 +61,6 @@ export const audioEngine = {
 	playChord: (notes: string[], duration = 1, at = audioContext?.currentTime): number => {
 		initAudio();
 		let scheduledTime = at ?? audioContext.currentTime;
-		console.log('Playing chord:', notes, scheduledTime);
 		notes.forEach(note => playNote(`${note}4`, duration, scheduledTime));
 		return scheduledTime + duration;
 	},
@@ -100,14 +98,11 @@ export const audioEngine = {
 	playChordProgression: (chordProgression: string[], at = audioContext?.currentTime, delay: number = 1, duration: number = 1): number => {
 		initAudio();
 		let scheduledTime = at || audioContext.currentTime;
-		console.log('Playing chord progression:', scheduledTime, chordProgression);
 
 		chordProgression.forEach((chordNotation, i) => {
 			const chordNotes: string[] = Chord.get(chordNotation).notes;
 			scheduledTime = audioEngine.playChord(chordNotes, duration, scheduledTime);
-			console.log('next scheduled time:', scheduledTime);
 		});
-		console.log('returned scheduled time:', scheduledTime);
 		return scheduledTime;
 	},
 
@@ -123,16 +118,12 @@ export const audioEngine = {
 	playArpeggiatedProgression: (chordProgression: string[], at = audioContext?.currentTime, delay: number = 1): number => {
 		initAudio();
 		let scheduledTime = at ?? audioContext.currentTime;
-		console.log('Playing arpeggiated progression:', scheduledTime, chordProgression);
 
 		chordProgression.forEach(chordNotation => {
 			const chordNotes: string[] = Chord.get(chordNotation).notes;
 			scheduledTime = audioEngine.playArpeggio(chordNotes, scheduledTime, delay);
-			console.log('next scheduled time:', scheduledTime);
 			scheduledTime += delay;
-			console.log('next scheduled time after adding delay:', scheduledTime);
 		});
-		console.log('returned scheduled time:', scheduledTime + delay);
 		return scheduledTime;
 	},
 };

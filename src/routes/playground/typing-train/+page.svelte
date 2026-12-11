@@ -10,15 +10,12 @@
   function handleKeydown(event) {
     let keyPressed = event.key;
         if ((keyPressed === 'Meta') || (keyPressed === 'Control') || (keyPressed === 'Shift')) {
-            console.log("ignored!");
             return;
         } else {
             if (keyPressed === currentKeyTarget) {
-                console.log("correct!");
                 success = true;
                 error = false;
             } else {
-                console.log("wrong!");
                 success = false;
                 error = true;
             }
@@ -38,7 +35,6 @@
 
     function timedTurnHandler() {
         checkIfKeyCorrectAndSaveResult();
-        console.log("== next turn ==");
         nextTurn();
     }
 
@@ -59,22 +55,18 @@
         success = false;
         error = false;
         currentKeyTarget = randomLetter();
-        console.log(currentKeyTarget);
     }
 
     function checkIfKeyCorrectAndSaveResult() {
         if (currentKeyTarget) {
             if (success) {
                 allSuccessKeys = [...allSuccessKeys, currentKeyTarget]; // assignment needed here
-                console.log(`it was correct`, allSuccessKeys);
             }
             if (error) {
                 allErrorKeys = [...allErrorKeys, currentKeyTarget]; // assignment needed here
-                console.log(`it was wrong`, allErrorKeys);
             }
             if (!error && !success) {
                 allErrorKeys = [...allErrorKeys, currentKeyTarget]; // assignment needed here
-                console.log(`timed out`, allErrorKeys);
             }
         } else {
             // first turn no target

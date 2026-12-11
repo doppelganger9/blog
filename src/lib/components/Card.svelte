@@ -2,7 +2,7 @@
   let { value, isSelected = false, onVote } = $props<{ value: string; isSelected: boolean; onVote?: (event:any) => void }>();
 </script>
 
-<button class="card" class:selected={isSelected} onclick={(e) => { console.log("card.onClick", e); onVote?.(e);}}>
+<button class="card" class:selected={isSelected} onclick={(e) => onVote?.(e)}>
 	<span>{value}</span>
 </button>
 
