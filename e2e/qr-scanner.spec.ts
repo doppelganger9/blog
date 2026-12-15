@@ -48,6 +48,12 @@ test.describe('The QR code scanner playground', () => {
     await expect(page.locator('.history li')).toContainText('https://lacourt.dev/playground/qr-scanner');
   });
 
+  test('finds a small, blurry QR code in a large photo', async ({ page }) => {
+    await visit(page, '/playground/qr-scanner');
+    await page.locator('input[type=file]').setInputFiles(file('qr-scanner-photo.jpg'));
+    await expect(page.locator('.result .url')).toHaveText('https://lacourt.dev/playground/qr-scanner?photo');
+  });
+
   test('shows the details of a Wi-Fi network', async ({ page }) => {
     await visit(page, '/playground/qr-scanner');
     await page.locator('input[type=file]').setInputFiles(file('qr-scanner-wifi.png'));

@@ -1,31 +1,38 @@
 <script>
   // Lecteur de QR code 100 % navigateur : la caméra et le décodage restent sur l'appareil.
-  // Décodage par qr-scanner (BarcodeDetector natif quand il existe, sinon un décodeur dans un Web Worker).
+  // Décodage (src/lib/qrDetector.js) : BarcodeDetector natif quand il existe, sinon ZXing-C++ en WebAssembly.
+  // La boucle caméra analyse l'image entière (pas de zone centrale réduite à 400 px comme qr-scanner).
   // PWA : manifeste dédié (static/playground/qr-scanner.webmanifest, choisi par +layout.svelte)
   // et service worker limité à cette page (static/playground/qr-scanner-sw.js).
   import { onMount } from 'svelte';
   import { dev } from '$app/environment';
   import { analyze } from '#lib/qrContent.js';
+  import { bestDetector, zxingDetector, engineName, scanImageFile } from '#lib/qrDetector.js';
 
   const STORAGE_KEY = 'playground-qr-scanner';
   const MAX_HISTORY = 50;
   const SW_URL = '/playground/qr-scanner-sw.js';
   const SW_SCOPE = '/playground/qr-scanner';
+  const SCAN_INTERVAL_MS = 120; // ~8 analyses par seconde : assez réactif, sans chauffer le téléphone
 
   /** @type {HTMLVideoElement} */
   let video = $state();
   /** @type {HTMLInputElement} */
   let fileInput = $state();
-  let QrScanner = null; // chargé à la demande (la page est prérendue côté serveur)
-  let scanner = null;
+  /** @type {MediaStream | null} */
+  let stream = null;
+  let detector = null;
+  let timer = 0;
 
   let status = $state('idle'); // idle | starting | scanning | paused | error
   let error = $state('');
   let hasCamera = $state(true);
   let cameras = $state([]);
-  let cameraId = $state('environment');
+  let cameraId = $state('');
   let hasFlash = $state(false);
   let flashOn = $state(false);
+  let outline = $state(''); // contour du dernier QR code détecté (points SVG en % de la vue)
+  let engine = $state('');
 
   let result = $state(null); // { data, at, source }
   let info = $derived(result ? analyze(result.data) : null);
@@ -33,6 +40,7 @@
   let copied = $state('');
   let dragging = $state(false);
   let imageError = $state('');
+  let imageBusy = $state(false);
 
   let installPrompt = $state(null);
   let offlineReady = $state(false);
@@ -48,6 +56,8 @@
 
     isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    hasCamera = !!navigator.mediaDevices?.getUserMedia;
+    engineName().then((name) => (engine = name));
 
     registerServiceWorker();
 
@@ -58,26 +68,21 @@
     const onInstalled = () => (installPrompt = null);
     const onVisibility = () => {
       // la caméra s'arrête quand l'onglet est caché (batterie, voyant caméra) et reprend au retour
-      if (!scanner) return;
-      if (document.hidden && status === 'scanning') scanner.stop();
-      else if (!document.hidden && status === 'scanning') scanner.start().catch(showCameraError);
+      if (status !== 'scanning') return;
+      if (document.hidden) releaseCamera();
+      else openCamera().catch(showCameraError);
     };
     window.addEventListener('beforeinstallprompt', onInstallPrompt);
     window.addEventListener('appinstalled', onInstalled);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('paste', onPaste);
 
-    loadLibrary().then(async () => {
-      hasCamera = await QrScanner.hasCamera();
-    });
-
     return () => {
       window.removeEventListener('beforeinstallprompt', onInstallPrompt);
       window.removeEventListener('appinstalled', onInstalled);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('paste', onPaste);
-      scanner?.destroy();
-      scanner = null;
+      releaseCamera();
     };
   });
 
@@ -90,11 +95,6 @@
     }
   });
 
-  async function loadLibrary() {
-    QrScanner ??= (await import('qr-scanner')).default;
-    return QrScanner;
-  }
-
   async function registerServiceWorker() {
     // en dev, Vite sert des modules non hachés : pas de service worker pour ne pas servir du code périmé
     if (dev || !('serviceWorker' in navigator)) return;
@@ -105,12 +105,9 @@
         // première visite : on attend que le service worker prenne la main (clients.claim)
         await new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
       }
-      // Le décodeur (Web Worker) n'est chargé qu'au premier scan : on le charge maintenant, à travers
-      // le service worker, pour qu'il soit en cache avant de passer hors ligne.
-      // (Rien à charger quand le navigateur a un BarcodeDetector natif.)
-      await loadLibrary();
-      const engine = await QrScanner.createQrEngine();
-      if (engine instanceof Worker) engine.terminate();
+      // Le décodeur ZXing (module + .wasm) n'est chargé qu'au premier besoin : on le charge maintenant,
+      // à travers le service worker, pour qu'il soit en cache avant de passer hors ligne.
+      await zxingDetector();
       // les fichiers déjà chargés avant que le service worker ne contrôle la page
       const urls = [location.pathname, ...performance.getEntriesByType('resource').map((r) => r.name)]
         .filter((url) => new URL(url, location.href).origin === location.origin);
@@ -125,6 +122,47 @@
     }
   }
 
+  async function openCamera() {
+    releaseCamera();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        ...(cameraId ? { deviceId: { exact: cameraId } } : { facingMode: { ideal: 'environment' } }),
+        // une bonne définition aide pour les petits codes ou les codes affichés sur un écran
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+    });
+    video.srcObject = stream;
+    await video.play();
+    const track = stream.getVideoTracks()[0];
+    hasFlash = !!track.getCapabilities?.().torch;
+    flashOn = false;
+    scheduleScan();
+  }
+
+  function releaseCamera() {
+    clearTimeout(timer);
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    if (video) video.srcObject = null;
+  }
+
+  function scheduleScan() {
+    clearTimeout(timer);
+    timer = setTimeout(scanFrame, SCAN_INTERVAL_MS);
+  }
+
+  async function scanFrame() {
+    if (status !== 'scanning' && status !== 'starting') return;
+    if (!stream || video.readyState < 2) return scheduleScan();
+    try {
+      const codes = await detector.detect(video);
+      if (codes.length && stream && status === 'scanning') return onDecode(codes[0]);
+    } catch { /* image pas encore prête : on réessaie */ }
+    if (stream) scheduleScan();
+  }
+
   async function start() {
     error = '';
     imageError = '';
@@ -135,24 +173,15 @@
     }
     status = 'starting';
     try {
-      await loadLibrary();
-      if (!scanner) {
-        scanner = new QrScanner(video, onDecode, {
-          returnDetailedScanResult: true,
-          preferredCamera: cameraId,
-          highlightScanRegion: true,
-          highlightCodeOutline: true,
-          maxScansPerSecond: 15,
-          onDecodeError: () => {}, // « aucun QR code dans l'image » : rien à signaler, on continue
-        });
-      }
-      await scanner.start();
+      detector ??= await bestDetector();
+      await openCamera();
       status = 'scanning';
       // les noms des caméras ne sont connus qu'une fois l'accès accordé
-      cameras = await QrScanner.listCameras(true);
-      hasFlash = await scanner.hasFlash();
-      flashOn = scanner.isFlashOn();
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      cameras = devices.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, label: d.label || `Caméra ${i + 1}` }));
+      cameraId ||= stream?.getVideoTracks()[0]?.getSettings().deviceId ?? '';
     } catch (e) {
+      releaseCamera();
       showCameraError(e);
     }
   }
@@ -163,9 +192,9 @@
     const message = String(e?.message ?? e);
     if (name === 'NotAllowedError' || /denied|permission/i.test(message)) {
       error = 'Accès à la caméra refusé. Autorise-le dans les réglages du navigateur, ou importe une image.';
-    } else if (name === 'NotFoundError' || /camera not found/i.test(message)) {
+    } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
       error = 'Aucune caméra trouvée. Tu peux importer une image ou coller une capture d\'écran.';
-      hasCamera = false;
+      hasCamera = name !== 'NotFoundError';
     } else if (name === 'NotReadableError') {
       error = 'La caméra est déjà utilisée par une autre application.';
     } else {
@@ -174,39 +203,51 @@
   }
 
   function stop() {
-    scanner?.stop();
+    releaseCamera();
     status = 'idle';
     flashOn = false;
+    outline = '';
   }
 
   async function switchCamera(id) {
     cameraId = id;
-    if (!scanner) return;
+    if (!stream) return;
     try {
-      await scanner.setCamera(id);
-      hasFlash = await scanner.hasFlash();
-      flashOn = scanner.isFlashOn();
+      await openCamera();
     } catch (e) {
+      releaseCamera();
       showCameraError(e);
     }
   }
 
   async function toggleFlash() {
-    if (!scanner) return;
+    const track = stream?.getVideoTracks()[0];
+    if (!track) return;
     try {
-      await scanner.toggleFlash();
-      flashOn = scanner.isFlashOn();
+      await track.applyConstraints({ advanced: [{ torch: !flashOn }] });
+      flashOn = !flashOn;
     } catch { /* lampe indisponible sur cette caméra */ }
   }
 
-  function onDecode(scanResult) {
-    const data = scanResult?.data ?? scanResult;
-    if (!data) return;
-    // une détection suffit : on met la caméra en pause pour lire le résultat tranquillement
-    scanner?.pause();
+  function onDecode(code) {
+    if (!code?.rawValue) return scheduleScan();
+    // une détection suffit : on fige l'image pour lire le résultat tranquillement
+    clearTimeout(timer);
+    video.pause();
     status = 'paused';
-    showResult(data, 'caméra');
+    outline = toOutline(code.cornerPoints);
+    showResult(code.rawValue, 'caméra');
     navigator.vibrate?.(80);
+  }
+
+  /** Coins du QR code (pixels de la vidéo) → points SVG en % de la vue, en tenant compte de object-fit: cover. */
+  function toOutline(points) {
+    if (!points?.length || !video.videoWidth) return '';
+    const { videoWidth: vw, videoHeight: vh, clientWidth: cw, clientHeight: ch } = video;
+    const scale = Math.max(cw / vw, ch / vh);
+    const dx = (cw - vw * scale) / 2;
+    const dy = (ch - vh * scale) / 2;
+    return points.map(({ x, y }) => `${((x * scale + dx) / cw) * 100},${((y * scale + dy) / ch) * 100}`).join(' ');
   }
 
   function showResult(data, source) {
@@ -217,13 +258,11 @@
 
   async function resume() {
     result = null;
-    if (scanner && status === 'paused') {
-      try {
-        await scanner.start();
-        status = 'scanning';
-      } catch (e) {
-        showCameraError(e);
-      }
+    outline = '';
+    if (stream && status === 'paused') {
+      await video.play().catch(() => {});
+      status = 'scanning';
+      scheduleScan();
     }
   }
 
@@ -233,16 +272,23 @@
       imageError = 'Ce fichier n\'est pas une image.';
       return;
     }
+    imageBusy = true;
     try {
-      await loadLibrary();
-      const found = await QrScanner.scanImage(file, { returnDetailedScanResult: true, alsoTryWithoutScanRegion: true });
+      const data = await scanImageFile(file);
+      if (!data) {
+        imageError = 'Aucun QR code trouvé dans cette image. Essaie de recadrer autour du code.';
+        return;
+      }
       if (status === 'scanning') {
-        scanner?.pause();
+        clearTimeout(timer);
+        video.pause();
         status = 'paused';
       }
-      showResult(found.data, 'image');
+      showResult(data, 'image');
     } catch {
-      imageError = 'Aucun QR code trouvé dans cette image.';
+      imageError = 'Impossible de lire cette image.';
+    } finally {
+      imageBusy = false;
     }
   }
 
@@ -332,6 +378,14 @@
   <section class="viewer" class:active={status === 'scanning' || status === 'paused' || status === 'starting'}>
     <!-- svelte-ignore a11y_media_has_caption -->
     <video bind:this={video} playsinline muted></video>
+    {#if status === 'scanning' || status === 'paused'}
+      <svg class="overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {#if outline}
+          <polygon points={outline} />
+        {/if}
+      </svg>
+      {#if status === 'scanning'}<div class="finder" aria-hidden="true"></div>{/if}
+    {/if}
     {#if status === 'idle' || status === 'error'}
       <div class="placeholder">
         {#if hasCamera}
@@ -352,8 +406,6 @@
         <label>
           Caméra
           <select value={cameraId} onchange={(e) => switchCamera(e.currentTarget.value)}>
-            <option value="environment">Arrière (par défaut)</option>
-            <option value="user">Avant</option>
             {#each cameras as camera (camera.id)}
               <option value={camera.id}>{camera.label}</option>
             {/each}
@@ -432,7 +484,7 @@
     ondrop={onDrop}
   >
     <p>Ou glisse une image ici, colle une capture d'écran, ou</p>
-    <button onclick={() => fileInput.click()}>🖼️ Choisir une image</button>
+    <button onclick={() => fileInput.click()} disabled={imageBusy}>{imageBusy ? 'Analyse…' : '🖼️ Choisir une image'}</button>
     <input bind:this={fileInput} type="file" accept="image/*" onchange={onFileChange} hidden>
     {#if imageError}<p class="error" role="alert">{imageError}</p>{/if}
   </section>
@@ -468,6 +520,9 @@
     {/if}
     {#if offlineReady}
       <p class="meta">✓ Disponible hors ligne</p>
+    {/if}
+    {#if engine}
+      <p class="meta">Décodage : {engine}</p>
     {/if}
   </footer>
 </div>
@@ -555,6 +610,30 @@
   }
   .viewer.active video {
     display: block;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .overlay polygon {
+    fill: rgb(242 166 90 / 0.25);
+    stroke: var(--orange);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    stroke-linejoin: round;
+  }
+  /* viseur indicatif : tout le cadre est analysé, mais il aide à viser */
+  .finder {
+    position: absolute;
+    width: 60%;
+    aspect-ratio: 1;
+    border-radius: 18px;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.25);
+    outline: 3px solid rgb(255 255 255 / 0.85);
+    pointer-events: none;
   }
   .placeholder {
     text-align: center;
