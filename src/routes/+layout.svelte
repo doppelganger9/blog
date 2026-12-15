@@ -5,6 +5,12 @@
   import { tick } from 'svelte';
   import { page } from '$app/state';
 
+  // Web app manifest: the whole blog uses /manifest.json, except the playground tools that are
+  // installable on their own (PWA with their own scope and service worker).
+  const PWA_MANIFESTS = {
+    '/playground/qr-scanner': '/playground/qr-scanner.webmanifest',
+  };
+
   // `<html lang>`: the post's language on a post page, English elsewhere. The prerendered
   // pages get it from src/hooks.server.js; this keeps it right after client-side navigations.
   afterNavigate(() => {
@@ -40,6 +46,10 @@
     max-width: 100%;
   }
 </style>
+
+<svelte:head>
+  <link rel='manifest' href={PWA_MANIFESTS[page.url.pathname] ?? '/manifest.json'}>
+</svelte:head>
 
 <Favicons/>
 
