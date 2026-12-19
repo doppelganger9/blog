@@ -18,28 +18,28 @@
     <summary>Harmonie</summary>
     <div class="grid">
       <label>Tonalité
-        <select bind:value={s.key} onchange={() => engine.changed('key')}>
+        <select aria-label="Tonalité" bind:value={s.key} onchange={() => engine.changed('key')}>
           {#each NOTE_EN as _, i (i)}<option value={i}>{noteName(i, s.notation)}</option>{/each}
         </select>
       </label>
       <label>Gamme
-        <select bind:value={s.scale} onchange={() => engine.changed('scale')}>
+        <select aria-label="Gamme" bind:value={s.scale} onchange={() => engine.changed('scale')}>
           {#each SCALES as sc, i (i)}<option value={i}>{sc.name}</option>{/each}
         </select>
       </label>
       <label>Notation
-        <select bind:value={s.notation} onchange={() => engine.changed()}>
+        <select aria-label="Notation" bind:value={s.notation} onchange={() => engine.changed()}>
           <option value="en">Anglaise (C, D, E)</option>
           <option value="fr">Solfège (Do, Ré, Mi)</option>
         </select>
       </label>
       <label>Octave
-        <select bind:value={s.octave} onchange={() => engine.changed('octave')}>
+        <select aria-label="Octave" bind:value={s.octave} onchange={() => engine.changed('octave')}>
           {#each [-2, -1, 0, 1, 2] as o (o)}<option value={o}>{o > 0 ? '+' + o : o}</option>{/each}
         </select>
       </label>
       <label>Renversement
-        <select bind:value={s.inversion} onchange={() => engine.changed('inversion')}>
+        <select aria-label="Renversement" bind:value={s.inversion} onchange={() => engine.changed('inversion')}>
           <option value="auto">Auto (enchaînement doux)</option>
           <option value="0">Fondamental</option>
           <option value="1">1er</option>
@@ -48,7 +48,7 @@
         </select>
       </label>
       <label>Basse
-        <select bind:value={s.bass} onchange={() => engine.changed('bass')}>
+        <select aria-label="Basse" bind:value={s.bass} onchange={() => engine.changed('bass')}>
           <option value="none">Aucune</option>
           <option value="root1">Fondamentale −1 oct.</option>
           <option value="root2">Fondamentale −2 oct.</option>
@@ -62,20 +62,20 @@
     <summary>Jeu</summary>
     <div class="grid">
       <label>Mode
-        <select value={s.mode} onchange={(e) => engine.selectMode(+e.currentTarget.value)}>
+        <select aria-label="Mode" value={s.mode} onchange={(e) => engine.selectMode(+e.currentTarget.value)}>
           {#each MODES as m, i (m.id)}<option value={i}>{i + 1}. {title(m.name)}</option>{/each}
         </select>
       </label>
       <label>Son
-        <select value={s.sound} onchange={(e) => engine.selectSound(+e.currentTarget.value)}>
+        <select aria-label="Son" value={s.sound} onchange={(e) => engine.selectSound(+e.currentTarget.value)}>
           {#each SOUNDS as snd, i (snd.name)}<option value={i}>{i + 1}. {snd.name}{snd.k === 'sampler' || snd.k === 'vocoder' ? ' (micro)' : ''}</option>{/each}
         </select>
       </label>
       <label>Tempo : {s.bpm}
-        <input type="range" min="50" max="200" bind:value={s.bpm} oninput={() => engine.changed('bpm')} />
+        <input type="range" aria-label="Tempo" min="50" max="200" bind:value={s.bpm} oninput={() => engine.changed('bpm')} />
       </label>
       <label>Arpège : motif
-        <select bind:value={s.arp} onchange={() => engine.changed('arp')}>
+        <select aria-label="Arpège : motif" bind:value={s.arp} onchange={() => engine.changed('arp')}>
           <option value="up">Montant</option>
           <option value="down">Descendant</option>
           <option value="updown">Aller-retour</option>
@@ -84,43 +84,43 @@
         </select>
       </label>
       <label>Arpège : vitesse
-        <select bind:value={s.arpRate} onchange={() => engine.changed()}>
+        <select aria-label="Arpège : vitesse" bind:value={s.arpRate} onchange={() => engine.changed()}>
           <option value={4}>Noires</option>
           <option value={2}>Croches</option>
           <option value={1}>Doubles croches</option>
         </select>
       </label>
       <label>Arpège : octaves
-        <select bind:value={s.arpOct} onchange={() => engine.changed('arpOct')}>
+        <select aria-label="Arpège : octaves" bind:value={s.arpOct} onchange={() => engine.changed('arpOct')}>
           {#each [1, 2, 3] as o (o)}<option value={o}>{o}</option>{/each}
         </select>
       </label>
       <label>Strum : {s.strum} ms
-        <input type="range" min="8" max="120" bind:value={s.strum} oninput={() => engine.changed()} />
+        <input type="range" aria-label="Strum" min="8" max="120" bind:value={s.strum} oninput={() => engine.changed()} />
       </label>
       <label>Répétition : rythme
-        <select bind:value={s.repeat} onchange={() => engine.changed()}>
+        <select aria-label="Répétition : rythme" bind:value={s.repeat} onchange={() => engine.changed()}>
           {#each REPEATS as r, i (r.name)}<option value={i}>{r.name}</option>{/each}
         </select>
       </label>
       <label>Kit de batterie
-        <select bind:value={s.kit} onchange={() => engine.changed('kit')}>
+        <select aria-label="Kit de batterie" bind:value={s.kit} onchange={() => engine.changed('kit')}>
           {#each KITS as k, i (k.name)}<option value={i}>{k.name}</option>{/each}
         </select>
       </label>
       <label>Rythme (BEAT)
-        <select bind:value={s.genre} onchange={() => engine.changed()}>
+        <select aria-label="Rythme (BEAT)" bind:value={s.genre} onchange={() => engine.changed()}>
           {#each GENRES as g, i (g.name)}<option value={i}>{g.name}</option>{/each}
         </select>
       </label>
       <label>Variation
-        <select bind:value={s.variation} onchange={() => engine.changed()}>
+        <select aria-label="Variation" bind:value={s.variation} onchange={() => engine.changed()}>
           <option value={0}>A</option>
           <option value={1}>B</option>
         </select>
       </label>
       <label>Couleur de l'appareil
-        <select bind:value={s.theme} onchange={() => engine.changed()}>
+        <select aria-label="Couleur de l'appareil" bind:value={s.theme} onchange={() => engine.changed()}>
           {#each THEMES as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
         </select>
       </label>
@@ -169,19 +169,19 @@
         <div class="end"><button type="button" onclick={() => engine.enableMidi()}>Activer le MIDI</button></div>
       {/if}
       <label>Sortie
-        <select value={ui.midiOut} onchange={(e) => engine.setMidiOut(e.currentTarget.value)} disabled={!ui.midiEnabled}>
+        <select aria-label="Sortie" value={ui.midiOut} onchange={(e) => engine.setMidiOut(e.currentTarget.value)} disabled={!ui.midiEnabled}>
           <option value="">— aucune —</option>
           {#each ui.midiOutputs as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
         </select>
       </label>
       <label>Entrée
-        <select bind:value={ui.midiIn} disabled={!ui.midiEnabled}>
+        <select aria-label="Entrée" bind:value={ui.midiIn} disabled={!ui.midiEnabled}>
           <option value="">— toutes —</option>
           {#each ui.midiInputs as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
         </select>
       </label>
       <label>Son interne
-        <select bind:value={s.localOff} onchange={() => engine.changed('localOff')}>
+        <select aria-label="Son interne" bind:value={s.localOff} onchange={() => engine.changed('localOff')}>
           <option value={false}>Actif</option>
           <option value={true}>Coupé (contrôleur seul)</option>
         </select>

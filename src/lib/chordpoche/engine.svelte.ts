@@ -77,6 +77,7 @@ export class ChordPocheEngine {
   #loop = { layers: [] as AudioBuffer[], srcs: [] as AudioBufferSourceNode[], len: 0, t0: 0, rec: null as LoopRec | null };
   #cap: Capture | null = null;
   #capReady: Promise<Capture> | null = null;
+  #arming = false;
   #workletLoaded: Promise<void> | null = null;
   #mic: MediaStream | null = null;
   #sample: AudioBuffer | null = null;
@@ -681,7 +682,9 @@ export class ChordPocheEngine {
     const lp = this.#loop;
     if (lp.rec) { lp.rec.first ? this.#stopFirst() : this.#finishOverdub(); return; }
     if (lp.layers.length >= MAX_LAYERS) { this.toast('6 COUCHES MAX'); return; }
-    await this.#capReady;
+    if (this.#arming) return; // 2e appui pendant le chargement du worklet : ignoré
+    this.#arming = true;
+    try { await this.#capReady; } finally { this.#arming = false; }
     if (!lp.layers.length) { lp.rec = { first: true, chunks: [], n: 0 }; this.toast('● ENREG.'); }
     else {
       if (!this.ui.playing) this.#startLoop();
