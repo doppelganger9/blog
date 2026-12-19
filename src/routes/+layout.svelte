@@ -9,6 +9,7 @@
   // installable on their own (PWA with their own scope and service worker).
   const PWA_MANIFESTS = {
     '/playground/qr-scanner': '/playground/qr-scanner.webmanifest',
+    '/playground/chordpoche': '/playground/chordpoche.webmanifest',
   };
 
   // `<html lang>`: the post's language on a post page, English elsewhere. The prerendered
