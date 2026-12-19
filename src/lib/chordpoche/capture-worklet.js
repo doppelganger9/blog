@@ -1,4 +1,5 @@
 // ChordPoche — prise audio pour le looper et le sampler.
+// Chargé par engine.svelte.ts via `import workletUrl from "./capture-worklet.js?url&no-inline"` : Vite le publie dans /_app/immutable/.
 // Tourne dans le thread audio : chaque paquet est daté avec `currentTime`, l'horloge exacte
 // du contexte au premier échantillon du paquet. Le looper peut ainsi caler chaque couche
 // à l'échantillon près, sans l'estimation de latence de l'ancien ScriptProcessor.
@@ -31,6 +32,9 @@ class CaptureProcessor extends AudioWorkletProcessor {
     const input = inputs[0] || [];
     const l = input[0], r = input[1] || input[0];
     const len = l ? l.length : 128; // sans source active, le bloc est vide : on écrit du silence
+    // Au démarrage du contexte, des blocs peuvent ne pas passer par process() : si l'horloge a sauté,
+    // on clôt le paquet en cours, pour que chaque paquet reste continu et correctement daté.
+    if (this.n && Math.abs(currentTime - (this.t + this.n / sampleRate)) > 0.5 / sampleRate) this.flush();
     let i = 0;
     while (i < len) {
       if (!this.n) this.t = currentTime + i / sampleRate;
