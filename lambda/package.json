@@ -19,8 +19,8 @@
     "start": "netlify functions:serve"
   },
   "devDependencies": {
-    "@netlify/functions": "6.1.2",
-    "netlify-cli": "27.20.1"
+    "@netlify/functions": "6.2.0",
+    "netlify-cli": "27.31.0"
   },
   "dependencies": {
     "airtable": "0.12.2",

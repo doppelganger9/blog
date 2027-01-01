@@ -47,7 +47,7 @@ jobs:
 
       - name: Open or update the issue
         if: github.event_name != 'push' && steps.lychee.outputs.exit_code != 0
-        uses: peter-evans/create-issue-from-file@v6.0.0
+        uses: peter-evans/create-issue-from-file@v6.1.0
         with:
           title: Broken links in the posts
           content-filepath: lychee/out.md
